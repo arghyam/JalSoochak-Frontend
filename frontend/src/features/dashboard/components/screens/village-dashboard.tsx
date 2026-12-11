@@ -824,7 +824,12 @@ function ReadingComplianceSection({
     ) : null
 
   return (
-    <Grid templateColumns={{ base: '1fr', lg: 'repeat(2, 1fr)' }} gap={6} mb={6}>
+    <Grid
+      data-testid="dashboard-row"
+      templateColumns={{ base: '1fr', lg: 'repeat(2, 1fr)' }}
+      gap={6}
+      mb={6}
+    >
       <Box
         bg="white"
         borderWidth="0.5px"
@@ -1163,7 +1168,7 @@ export function VillageDashboardScreen({
 
   return (
     <>
-      <Grid templateColumns="1fr" gap={6} mb={6}>
+      <Grid data-testid="dashboard-row" templateColumns="1fr" gap={6} mb={6}>
         <PerformanceChartCard
           title={t('performanceCharts.regularity.title', {
             defaultValue: 'Regularity Performance',
@@ -1196,6 +1201,8 @@ export function VillageDashboardScreen({
           errorMessage={errorMessage}
           tooltipContent={glossary.regularityPerformance}
         />
+      </Grid>
+      <Grid data-testid="dashboard-row" templateColumns="1fr" gap={6} mb={6}>
         <PerformanceChartCard
           title={t('performanceCharts.quantity.title', { defaultValue: 'Quantity Performance' })}
           viewByAriaLabel={t('performanceCharts.quantity.ariaViewByVillage', {
@@ -1230,6 +1237,7 @@ export function VillageDashboardScreen({
         />
       </Grid>
       <Grid
+        data-testid="dashboard-row"
         templateColumns={showSupplyOutageCharts ? { base: '1fr', lg: 'repeat(2, 1fr)' } : '1fr'}
         gap={6}
         mb={6}

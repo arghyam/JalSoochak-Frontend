@@ -167,7 +167,7 @@ export function GramPanchayatDashboardScreen({
   return (
     <>
       {/* Regularity + Quantity */}
-      <Grid templateColumns="1fr" gap={6} mb={6}>
+      <Grid data-testid="dashboard-row" templateColumns="1fr" gap={6} mb={6}>
         <PerformanceChartCard
           title={t('performanceCharts.regularity.title', {
             defaultValue: 'Regularity Performance',
@@ -202,6 +202,8 @@ export function GramPanchayatDashboardScreen({
           errorMessage={errorMessage}
           tooltipContent={glossary.regularityPerformance}
         />
+      </Grid>
+      <Grid data-testid="dashboard-row" templateColumns="1fr" gap={6} mb={6}>
         <PerformanceChartCard
           title={t('performanceCharts.quantity.title', { defaultValue: 'Quantity Performance' })}
           viewByAriaLabel={t('performanceCharts.quantity.ariaViewByGramPanchayat', {
@@ -241,7 +243,12 @@ export function GramPanchayatDashboardScreen({
 
       {/* Supply outage charts temporarily hidden; set SHOW_SUPPLY_OUTAGE_CHARTS to true to restore. */}
       {showSupplyOutageCharts ? (
-        <Grid templateColumns={{ base: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }} gap={6} mb={6}>
+        <Grid
+          data-testid="dashboard-row"
+          templateColumns={{ base: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }}
+          gap={6}
+          mb={6}
+        >
           <Box
             bg="white"
             borderWidth="0.5px"
@@ -382,7 +389,12 @@ export function GramPanchayatDashboardScreen({
       ) : null}
 
       {/* Pump Operators + Operators Performance */}
-      <Grid templateColumns={{ base: '1fr', lg: 'repeat(2, 1fr)' }} gap={6} mb={6}>
+      <Grid
+        data-testid="dashboard-row"
+        templateColumns={{ base: '1fr', lg: 'repeat(2, 1fr)' }}
+        gap={6}
+        mb={6}
+      >
         <SchemeStatusCard
           workStatusCounts={data.schemeWorkStatusCounts ?? []}
           operatingStatusCounts={data.schemeOperatingStatusCounts ?? []}
@@ -428,7 +440,12 @@ export function GramPanchayatDashboardScreen({
       </Grid>
 
       {/* Reading Submission Status + Reading Submission Rate */}
-      <Grid templateColumns={{ base: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }} gap={6} mb={6}>
+      <Grid
+        data-testid="dashboard-row"
+        templateColumns={{ base: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }}
+        gap={6}
+        mb={6}
+      >
         <ReadingSubmissionStatusCard
           data={data.readingSubmissionStatus}
           isLoading={isReadingSubmissionStatusLoading}

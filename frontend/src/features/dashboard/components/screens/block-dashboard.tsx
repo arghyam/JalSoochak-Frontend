@@ -173,7 +173,7 @@ export function BlockDashboardScreen({
   return (
     <>
       {/* Regularity + Quantity */}
-      <Grid templateColumns="1fr" gap={6} mb={6}>
+      <Grid data-testid="dashboard-row" templateColumns="1fr" gap={6} mb={6}>
         <PerformanceChartCard
           title={t('performanceCharts.regularity.title', {
             defaultValue: 'Regularity Performance',
@@ -208,6 +208,8 @@ export function BlockDashboardScreen({
           dateFormat={screenDateFormat ?? tableDateFormat}
           errorMessage={errorMessage}
         />
+      </Grid>
+      <Grid data-testid="dashboard-row" templateColumns="1fr" gap={6} mb={6}>
         <PerformanceChartCard
           title={t('performanceCharts.quantity.title', { defaultValue: 'Quantity Performance' })}
           tooltipContent={glossary.quantityPerformance}
@@ -248,6 +250,7 @@ export function BlockDashboardScreen({
       {/* Supply outage charts temporarily hidden; set SHOW_SUPPLY_OUTAGE_CHARTS to true to restore. */}
       {showSupplyOutageCharts ? (
         <Grid
+          data-testid="dashboard-row"
           templateColumns={{
             base: '1fr',
             lg: showSupplyOutageReasons ? 'repeat(2, minmax(0, 1fr))' : '1fr',
@@ -397,7 +400,12 @@ export function BlockDashboardScreen({
       ) : null}
 
       {/* Pump Operators + Operators Performance */}
-      <Grid templateColumns={{ base: '1fr', lg: 'repeat(2, 1fr)' }} gap={6} mb={6}>
+      <Grid
+        data-testid="dashboard-row"
+        templateColumns={{ base: '1fr', lg: 'repeat(2, 1fr)' }}
+        gap={6}
+        mb={6}
+      >
         <SchemeStatusCard
           workStatusCounts={data.schemeWorkStatusCounts ?? []}
           operatingStatusCounts={data.schemeOperatingStatusCounts ?? []}
@@ -445,6 +453,7 @@ export function BlockDashboardScreen({
       {/* Reading Submission Status + Reading Submission Rate */}
       {showReadingSubmissionSection ? (
         <Grid
+          data-testid="dashboard-row"
           templateColumns={{
             base: '1fr',
             lg: showReadingSubmissionRate ? 'repeat(2, minmax(0, 1fr))' : '1fr',

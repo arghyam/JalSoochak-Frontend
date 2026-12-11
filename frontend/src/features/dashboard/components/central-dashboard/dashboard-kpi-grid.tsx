@@ -21,6 +21,7 @@ interface DashboardKpiGridProps {
 export function DashboardKpiGrid({ metrics, showIcons }: DashboardKpiGridProps) {
   return (
     <Grid
+      data-testid="dashboard-row"
       templateColumns={{
         base: '1fr',
         sm: 'repeat(2, minmax(0, 1fr))',

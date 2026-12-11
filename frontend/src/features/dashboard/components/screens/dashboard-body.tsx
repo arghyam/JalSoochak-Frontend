@@ -485,7 +485,12 @@ export function DashboardBody({
       !isBlockSelected &&
       !isGramPanchayatScreen &&
       !isDepartmentCircleSelected ? (
-        <Grid templateColumns={{ base: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }} gap={6} mb={6}>
+        <Grid
+          data-testid="dashboard-row"
+          templateColumns={{ base: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }}
+          gap={6}
+          mb={6}
+        >
           <Box
             bg="white"
             borderWidth="0.5px"
@@ -779,80 +784,86 @@ function PerformanceChartsSection({
   const [regularityViewBy, setRegularityViewBy] = useState<ViewBy>('geography')
 
   return (
-    <Grid templateColumns="1fr" gap={6} mb={6}>
-      <PerformanceChartCard
-        title={t('performanceCharts.regularity.title', {
-          defaultValue: 'Regularity Performance',
-        })}
-        viewByAriaLabel={t('performanceCharts.regularity.ariaViewBy', {
-          defaultValue: 'Regularity performance view by',
-        })}
-        viewBy={regularityViewBy}
-        onViewByChange={setRegularityViewBy}
-        data={regularityPerformanceData}
-        isGeographyLoading={isRegularityPerformanceLoading}
-        isGeographyError={isRegularityPerformanceError}
-        metric="regularity"
-        timeTrendData={regularityTimeTrendData}
-        isTimeTrendLoading={isRegularityTimeTrendLoading}
-        isTimeTrendError={isRegularityTimeTrendError}
-        entityLabel={geographyEntityLabel}
-        yAxisLabel={t('performanceCharts.regularity.yAxisLabel', {
-          defaultValue: 'Regularity',
-        })}
-        seriesName={t('performanceCharts.regularity.seriesName', {
-          defaultValue: 'Regularity',
-        })}
-        cardHeight="536px"
-        timeXAxisLabel={t('performanceCharts.viewBy.time', { defaultValue: 'Time' })}
-        isTimeTrendPercent
-        regularityTimeScaleTab={regularityTimeScaleTab}
-        onRegularityTimeScaleTabChange={onRegularityTimeScaleTabChange}
-        dateFormat={screenDateFormat ?? tableDateFormat}
-        enableExtendedTimeScales={enableExtendedTimeScales}
-        errorMessage={errorMsg}
-        tooltipContent={glossary.regularityPerformance}
-      />
-      <PerformanceChartCard
-        title={t('performanceCharts.quantity.title', { defaultValue: 'Quantity Performance' })}
-        viewByAriaLabel={t('performanceCharts.quantity.ariaViewBy', {
-          defaultValue: 'Quantity performance view by',
-        })}
-        viewBy={quantityViewBy}
-        onViewByChange={setQuantityViewBy}
-        data={quantityPerformanceData}
-        isGeographyLoading={isQuantityPerformanceLoading}
-        isGeographyError={isQuantityPerformanceError}
-        metric="quantity"
-        timeTrendData={quantityTimeTrendData}
-        isTimeTrendLoading={isQuantityTimeTrendLoading}
-        isTimeTrendError={isQuantityTimeTrendError}
-        isTimeTrendAwaitingParams={isQuantityTimeTrendAwaitingParams}
-        entityLabel={geographyEntityLabel}
-        yAxisLabel={t('performanceCharts.quantity.yAxisLabel', {
-          defaultValue: 'Quantity',
-        })}
-        timeYAxisLabel={
-          quantityTimeTrendUnit === 'litres'
-            ? t('performanceCharts.quantity.timeYAxisLabel', { defaultValue: 'Quantity (Litres)' })
-            : undefined
-        }
-        seriesName={t('performanceCharts.quantity.seriesName', {
-          defaultValue: 'Quantity',
-        })}
-        cardHeight="536px"
-        showAreaLine
-        areaSeriesName={t('performanceCharts.quantity.areaSeriesName', {
-          defaultValue: 'Demand',
-        })}
-        timeXAxisLabel={t('performanceCharts.viewBy.time', { defaultValue: 'Time' })}
-        quantityTimeScaleTab={quantityTimeScaleTab}
-        onQuantityTimeScaleTabChange={onQuantityTimeScaleTabChange}
-        dateFormat={screenDateFormat ?? tableDateFormat}
-        enableExtendedTimeScales={enableExtendedTimeScales}
-        errorMessage={errorMsg}
-        tooltipContent={glossary.quantityPerformance}
-      />
-    </Grid>
+    <>
+      <Grid data-testid="dashboard-row" templateColumns="1fr" gap={6} mb={6}>
+        <PerformanceChartCard
+          title={t('performanceCharts.regularity.title', {
+            defaultValue: 'Regularity Performance',
+          })}
+          viewByAriaLabel={t('performanceCharts.regularity.ariaViewBy', {
+            defaultValue: 'Regularity performance view by',
+          })}
+          viewBy={regularityViewBy}
+          onViewByChange={setRegularityViewBy}
+          data={regularityPerformanceData}
+          isGeographyLoading={isRegularityPerformanceLoading}
+          isGeographyError={isRegularityPerformanceError}
+          metric="regularity"
+          timeTrendData={regularityTimeTrendData}
+          isTimeTrendLoading={isRegularityTimeTrendLoading}
+          isTimeTrendError={isRegularityTimeTrendError}
+          entityLabel={geographyEntityLabel}
+          yAxisLabel={t('performanceCharts.regularity.yAxisLabel', {
+            defaultValue: 'Regularity',
+          })}
+          seriesName={t('performanceCharts.regularity.seriesName', {
+            defaultValue: 'Regularity',
+          })}
+          cardHeight="536px"
+          timeXAxisLabel={t('performanceCharts.viewBy.time', { defaultValue: 'Time' })}
+          isTimeTrendPercent
+          regularityTimeScaleTab={regularityTimeScaleTab}
+          onRegularityTimeScaleTabChange={onRegularityTimeScaleTabChange}
+          dateFormat={screenDateFormat ?? tableDateFormat}
+          enableExtendedTimeScales={enableExtendedTimeScales}
+          errorMessage={errorMsg}
+          tooltipContent={glossary.regularityPerformance}
+        />
+      </Grid>
+      <Grid data-testid="dashboard-row" templateColumns="1fr" gap={6} mb={6}>
+        <PerformanceChartCard
+          title={t('performanceCharts.quantity.title', { defaultValue: 'Quantity Performance' })}
+          viewByAriaLabel={t('performanceCharts.quantity.ariaViewBy', {
+            defaultValue: 'Quantity performance view by',
+          })}
+          viewBy={quantityViewBy}
+          onViewByChange={setQuantityViewBy}
+          data={quantityPerformanceData}
+          isGeographyLoading={isQuantityPerformanceLoading}
+          isGeographyError={isQuantityPerformanceError}
+          metric="quantity"
+          timeTrendData={quantityTimeTrendData}
+          isTimeTrendLoading={isQuantityTimeTrendLoading}
+          isTimeTrendError={isQuantityTimeTrendError}
+          isTimeTrendAwaitingParams={isQuantityTimeTrendAwaitingParams}
+          entityLabel={geographyEntityLabel}
+          yAxisLabel={t('performanceCharts.quantity.yAxisLabel', {
+            defaultValue: 'Quantity',
+          })}
+          timeYAxisLabel={
+            quantityTimeTrendUnit === 'litres'
+              ? t('performanceCharts.quantity.timeYAxisLabel', {
+                  defaultValue: 'Quantity (Litres)',
+                })
+              : undefined
+          }
+          seriesName={t('performanceCharts.quantity.seriesName', {
+            defaultValue: 'Quantity',
+          })}
+          cardHeight="536px"
+          showAreaLine
+          areaSeriesName={t('performanceCharts.quantity.areaSeriesName', {
+            defaultValue: 'Demand',
+          })}
+          timeXAxisLabel={t('performanceCharts.viewBy.time', { defaultValue: 'Time' })}
+          quantityTimeScaleTab={quantityTimeScaleTab}
+          onQuantityTimeScaleTabChange={onQuantityTimeScaleTabChange}
+          dateFormat={screenDateFormat ?? tableDateFormat}
+          enableExtendedTimeScales={enableExtendedTimeScales}
+          errorMessage={errorMsg}
+          tooltipContent={glossary.quantityPerformance}
+        />
+      </Grid>
+    </>
   )
 }
