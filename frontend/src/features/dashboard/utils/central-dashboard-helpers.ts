@@ -35,6 +35,7 @@ export type StoredFilters = {
   selectedBlock?: string
   selectedGramPanchayat?: string
   selectedVillage?: string
+  selectedHabitation?: string
   selectedDuration?: DateRange
   // Local calendar day (YYYY-MM-DD) the filters were last persisted. Used to reset
   // the date range to the current-date default once the day changes.
@@ -55,6 +56,7 @@ export type FilterUrlUpdate = {
   block?: string
   gramPanchayat?: string
   village?: string
+  habitation?: string
   departmentZone?: string
   departmentCircle?: string
   departmentDivision?: string
@@ -192,6 +194,7 @@ export const navigateWithUpdatedFilters = ({
   setParam('block', filters.block)
   setParam('gramPanchayat', filters.gramPanchayat)
   setParam('village', filters.village)
+  setParam('habitation', filters.habitation)
   setParam('departmentZone', filters.departmentZone)
   setParam('departmentCircle', filters.departmentCircle)
   setParam('departmentDivision', filters.departmentDivision)
@@ -272,26 +275,34 @@ export const parseAnalyticsLocationId = (
 }
 
 export const resolveLgdAnalyticsParentId = ({
+  selectedHabitation,
   selectedVillage,
   selectedGramPanchayat,
   selectedBlock,
   selectedDistrict,
+  habitationOptions,
   villageOptions,
   gramPanchayatOptions,
   blockOptions,
   districtOptions,
   rootAnalyticsId,
 }: {
+  selectedHabitation: string
   selectedVillage: string
   selectedGramPanchayat: string
   selectedBlock: string
   selectedDistrict: string
+  habitationOptions: LocationOption[]
   villageOptions: LocationOption[]
   gramPanchayatOptions: LocationOption[]
   blockOptions: LocationOption[]
   districtOptions: LocationOption[]
   rootAnalyticsId?: number
 }): number => {
+  if (selectedHabitation) {
+    return parseAnalyticsLocationId(selectedHabitation, habitationOptions) ?? 0
+  }
+
   if (selectedVillage) {
     return parseAnalyticsLocationId(selectedVillage, villageOptions) ?? 0
   }

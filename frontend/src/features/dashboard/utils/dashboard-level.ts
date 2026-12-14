@@ -24,6 +24,7 @@ export const ADMINISTRATIVE_LEVEL_PARAMS: readonly AdministrativeLevel[] = [
   'block',
   'gramPanchayat',
   'village',
+  'habitation',
 ]
 
 /** Departmental search-param keys, shallowest first. */
@@ -44,6 +45,7 @@ const LEVEL_NAME_PARAM: Record<AdministrativeLevel | DepartmentalLevel, string> 
   block: 'block_name',
   gramPanchayat: 'gram_panchayat_name',
   village: 'village_name',
+  habitation: 'habitation_name',
   departmentZone: 'zone_name',
   departmentCircle: 'circle_name',
   departmentDivision: 'division_name',

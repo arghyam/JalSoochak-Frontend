@@ -138,10 +138,12 @@ describe('central dashboard helpers', () => {
   it('resolves LGD analytics parent from deepest selected hierarchy value', () => {
     expect(
       resolveLgdAnalyticsParentId({
+        selectedHabitation: '',
         selectedVillage: '',
         selectedGramPanchayat: '301:9301:gp',
         selectedBlock: '201:9201:block',
         selectedDistrict: '101:9101:district',
+        habitationOptions: [],
         villageOptions: [],
         gramPanchayatOptions: [],
         blockOptions: [],
@@ -152,10 +154,12 @@ describe('central dashboard helpers', () => {
 
     expect(
       resolveLgdAnalyticsParentId({
+        selectedHabitation: '',
         selectedVillage: '',
         selectedGramPanchayat: '',
         selectedBlock: '',
         selectedDistrict: '',
+        habitationOptions: [],
         villageOptions: [],
         gramPanchayatOptions: [],
         blockOptions: [],
@@ -163,6 +167,38 @@ describe('central dashboard helpers', () => {
         rootAnalyticsId: 9001,
       })
     ).toBe(9001)
+  })
+
+  it('resolves the LGD analytics parent to a selected habitation before its village', () => {
+    const lgdSelection = {
+      selectedVillage: '401:9401:village',
+      selectedGramPanchayat: '301:9301:gp',
+      selectedBlock: '201:9201:block',
+      selectedDistrict: '101:9101:district',
+      villageOptions: [],
+      gramPanchayatOptions: [],
+      blockOptions: [],
+      districtOptions: [],
+      rootAnalyticsId: 9001,
+    }
+
+    expect(
+      resolveLgdAnalyticsParentId({
+        ...lgdSelection,
+        selectedHabitation: '501:9501:habitation',
+        habitationOptions: [],
+      })
+    ).toBe(9501)
+    // A value without an analytics id is looked up among the habitation options.
+    expect(
+      resolveLgdAnalyticsParentId({
+        ...lgdSelection,
+        selectedHabitation: '501',
+        habitationOptions: [
+          { value: '501:9601:habitation', label: 'Habitation', locationId: 501, analyticsId: 9601 },
+        ],
+      })
+    ).toBe(9601)
   })
 
   it('maps national boundaries using fallback performance when tenant id matches', () => {
@@ -365,6 +401,44 @@ describe('central dashboard helpers', () => {
     expect(navigate).toHaveBeenLastCalledWith({
       pathname: '/',
       search: '?district=101%3A9101%3Adistrict',
+    })
+  })
+
+  it('writes the habitation and drops it when an update leaves it out', () => {
+    const navigate = jest.fn() as unknown as NavigateFunction
+
+    navigateWithUpdatedFilters({
+      filters: {
+        state: 'assam',
+        district: '101:9101:district',
+        block: '201:9201:block',
+        gramPanchayat: '301:9301:gp',
+        village: '401:9401:village',
+        habitation: '501:9501:habitation',
+        tab: 'administrative',
+      },
+      navigate,
+      searchParamsSnapshot: '',
+      selectedState: 'assam',
+    })
+
+    expect(navigate).toHaveBeenCalledWith({
+      pathname: '/as',
+      search:
+        '?district=101%3A9101%3Adistrict&block=201%3A9201%3Ablock&gramPanchayat=301%3A9301%3Agp' +
+        '&village=401%3A9401%3Avillage&habitation=501%3A9501%3Ahabitation&tab=administrative',
+    })
+
+    navigateWithUpdatedFilters({
+      filters: { state: 'assam', district: '101:9101:district', tab: 'administrative' },
+      navigate,
+      searchParamsSnapshot: 'district=101%3A9101%3Adistrict&habitation=501%3A9501%3Ahabitation',
+      selectedState: 'assam',
+    })
+
+    expect(navigate).toHaveBeenLastCalledWith({
+      pathname: '/as',
+      search: '?district=101%3A9101%3Adistrict&tab=administrative',
     })
   })
 

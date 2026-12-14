@@ -61,6 +61,12 @@ describe('resolveDashboardLevel — administrative hierarchy', () => {
       level: 'village',
       depth: 5,
     },
+    {
+      search:
+        '?district=2:2:bajali&block=39:39:bhabanipur&gramPanchayat=294:294:chauliabari&village=3049:3049:bangti&habitation=7001:7001:bangti-tola',
+      level: 'habitation',
+      depth: 6,
+    },
   ] as const
 
   it.each(cases)('resolves $level at depth $depth', ({ search, level, depth }) => {
@@ -73,7 +79,7 @@ describe('resolveDashboardLevel — administrative hierarchy', () => {
 
   it('reports the slug of every selected level and drops the numeric ids', () => {
     const view = resolve(
-      '?district=2:2:bajali&block=39:39:bhabanipur&gramPanchayat=294:294:chauliabari&village=3049:3049:bangti',
+      '?district=2:2:bajali&block=39:39:bhabanipur&gramPanchayat=294:294:chauliabari&village=3049:3049:bangti&habitation=7001:7001:bangti-tola',
       'assam'
     )
 
@@ -82,6 +88,7 @@ describe('resolveDashboardLevel — administrative hierarchy', () => {
       block_name: 'bhabanipur',
       gram_panchayat_name: 'chauliabari',
       village_name: 'bangti',
+      habitation_name: 'bangti-tola',
     })
   })
 
@@ -100,6 +107,16 @@ describe('resolveDashboardLevel — administrative hierarchy', () => {
 })
 
 describe('resolveDashboardLevel — administrative cascade guard', () => {
+  it('ignores a habitation with no village, matching how the dashboard reads the URL', () => {
+    const view = resolve(
+      '?district=2:2:bajali&block=39:39:bhabanipur&gramPanchayat=294:294:chauliabari&habitation=7001:7001:bangti-tola',
+      'assam'
+    )
+
+    expect(view.level).toBe('gramPanchayat')
+    expect(view.names).not.toHaveProperty('habitation_name')
+  })
+
   it('ignores a block with no district, matching how the dashboard reads the URL', () => {
     const view = resolve('?block=39:39:bhabanipur', 'assam')
 
@@ -284,7 +301,13 @@ describe('resolveDashboardLevel — active hierarchy hint', () => {
 
 describe('level param ordering', () => {
   it('lists administrative params shallowest first', () => {
-    expect(ADMINISTRATIVE_LEVEL_PARAMS).toEqual(['district', 'block', 'gramPanchayat', 'village'])
+    expect(ADMINISTRATIVE_LEVEL_PARAMS).toEqual([
+      'district',
+      'block',
+      'gramPanchayat',
+      'village',
+      'habitation',
+    ])
   })
 
   it('lists departmental params shallowest first', () => {

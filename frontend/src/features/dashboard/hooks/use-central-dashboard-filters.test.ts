@@ -361,6 +361,172 @@ describe('useCentralDashboardFilters', () => {
     }
   })
 
+  describe('habitation, the sixth LGD level', () => {
+    const lgdChain = {
+      district: '101:9101:district',
+      block: '201:9201:block',
+      gramPanchayat: '301:9301:gp',
+      village: '401:9401:village',
+    }
+    const habitation = '501:9501:habitation'
+    const renderAt = (search: string) => {
+      mockUseParams.mockReturnValue({ stateSlug: 'as' })
+      mockUseSearchParams.mockReturnValue([new URLSearchParams(search), jest.fn()])
+      return renderHook(() => useCentralDashboardFilters({ durationDateFormat: 'DD/MM/YYYY' }))
+    }
+    const atHabitation = new URLSearchParams({
+      ...lgdChain,
+      habitation,
+      tab: 'administrative',
+    }).toString()
+    const lastNavigatedSearch = () => (mockNavigate.mock.lastCall?.[0] as { search: string }).search
+
+    it('reads the habitation as the leaf under a selected village', () => {
+      const { result } = renderAt(atHabitation)
+
+      expect(result.current.selectedHabitation).toBe(habitation)
+      expect(result.current.effectiveSelectedHabitation).toBe(habitation)
+      expect(result.current.effectiveTrailIndex).toBe(5)
+      expect(result.current.isVillageSelected).toBe(true)
+      expect(result.current.isHabitationSelected).toBe(true)
+      expect(result.current.isHierarchyLeafSelected).toBe(true)
+      expect(result.current.activeLeafSelection).toBe(habitation)
+    })
+
+    it('ignores a habitation without a selected village', () => {
+      const { village: _village, ...withoutVillage } = lgdChain
+      const { result } = renderAt(new URLSearchParams({ ...withoutVillage, habitation }).toString())
+
+      expect(result.current.selectedHabitation).toBe('')
+      expect(result.current.isHabitationSelected).toBe(false)
+      expect(result.current.isHierarchyLeafSelected).toBe(false)
+      expect(result.current.activeLeafSelection).toBe('')
+    })
+
+    it('keeps the village as the leaf when the trail stops at it', () => {
+      const { result } = renderAt(atHabitation)
+
+      act(() => {
+        result.current.setActiveTrailIndex(4)
+      })
+
+      expect(result.current.selectedHabitation).toBe(habitation)
+      expect(result.current.effectiveSelectedHabitation).toBe('')
+      expect(result.current.isHabitationSelected).toBe(false)
+      expect(result.current.isHierarchyLeafSelected).toBe(true)
+      expect(result.current.activeLeafSelection).toBe(lgdChain.village)
+    })
+
+    it('selects a habitation under the selected village', () => {
+      const { result } = renderAt(new URLSearchParams({ ...lgdChain }).toString())
+
+      act(() => {
+        result.current.setSelectedScheme('scheme-1')
+      })
+      act(() => {
+        result.current.handleHabitationChange(habitation)
+      })
+
+      expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/as', search: `?${atHabitation}` })
+      expect(result.current.selectedScheme).toBe('')
+    })
+
+    type Filters = ReturnType<typeof useCentralDashboardFilters>
+    it.each<[string, (filters: Filters) => void]>([
+      ['a state change', (filters) => filters.handleStateChange('punjab')],
+      ['a district change', (filters) => filters.handleDistrictChange('102:9102:district')],
+      ['a block change', (filters) => filters.handleBlockChange('202:9202:block')],
+      ['a gram panchayat change', (filters) => filters.handleGramPanchayatChange('302:9302:gp')],
+      ['a village change', (filters) => filters.handleVillageChange('402:9402:village')],
+      ['a switch to the departmental tab', (filters) => filters.handleFilterTabChange(1)],
+      ['clearing the filters', (filters) => filters.handleClearFilters()],
+      ['dropping the village', (filters) => filters.clearSelectionFrom('village')],
+    ])('drops the habitation on %s', (_name, change) => {
+      const { result } = renderAt(atHabitation)
+
+      act(() => {
+        change(result.current)
+      })
+
+      expect(mockNavigate).toHaveBeenCalled()
+      expect(lastNavigatedSearch()).not.toContain('habitation')
+    })
+
+    it('saves the habitation', () => {
+      renderAt(atHabitation)
+
+      expect(
+        JSON.parse(window.localStorage.getItem(CENTRAL_DASHBOARD_FILTER_STORAGE_KEY) ?? '{}')
+      ).toMatchObject({ selectedVillage: lgdChain.village, selectedHabitation: habitation })
+    })
+
+    it('restores a saved habitation into the URL', () => {
+      window.localStorage.setItem(
+        CENTRAL_DASHBOARD_FILTER_STORAGE_KEY,
+        JSON.stringify({
+          filterTabIndex: 0,
+          selectedState: 'assam',
+          selectedDistrict: lgdChain.district,
+          selectedBlock: lgdChain.block,
+          selectedGramPanchayat: lgdChain.gramPanchayat,
+          selectedVillage: lgdChain.village,
+          selectedHabitation: habitation,
+        })
+      )
+
+      renderHook(() => useCentralDashboardFilters({ durationDateFormat: 'DD/MM/YYYY' }))
+
+      expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/as', search: `?${atHabitation}` })
+      expect(mockTrackEvent).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('department village, the sixth departmental level', () => {
+    const departmentChain = {
+      departmentZone: '10:100:zone',
+      departmentCircle: '20:200:circle',
+      departmentDivision: '30:300:division',
+      departmentSubdivision: '40:400:subdivision',
+      departmentVillage: '50:500:village',
+    }
+
+    it('reads the department village as the leaf from the URL', () => {
+      mockUseParams.mockReturnValue({ stateSlug: 'pb' })
+      mockUseSearchParams.mockReturnValue([new URLSearchParams(departmentChain), jest.fn()])
+
+      const { result } = renderHook(() =>
+        useCentralDashboardFilters({ durationDateFormat: 'DD/MM/YYYY' })
+      )
+
+      expect(result.current.selectedDepartmentVillage).toBe(departmentChain.departmentVillage)
+      expect(result.current.isDepartmentVillageSelected).toBe(true)
+      expect(result.current.isHierarchyLeafSelected).toBe(true)
+      expect(result.current.activeLeafSelection).toBe(departmentChain.departmentVillage)
+    })
+
+    it('restores a saved department village into the URL', () => {
+      window.localStorage.setItem(
+        CENTRAL_DASHBOARD_FILTER_STORAGE_KEY,
+        JSON.stringify({
+          filterTabIndex: 1,
+          selectedDepartmentState: 'punjab',
+          selectedDepartmentZone: departmentChain.departmentZone,
+          selectedDepartmentCircle: departmentChain.departmentCircle,
+          selectedDepartmentDivision: departmentChain.departmentDivision,
+          selectedDepartmentSubdivision: departmentChain.departmentSubdivision,
+          selectedDepartmentVillage: departmentChain.departmentVillage,
+        })
+      )
+
+      renderHook(() => useCentralDashboardFilters({ durationDateFormat: 'DD/MM/YYYY' }))
+
+      expect(mockNavigate).toHaveBeenCalledWith({
+        pathname: '/pb',
+        search: `?${new URLSearchParams(departmentChain).toString()}`,
+      })
+    })
+  })
+
   describe('clearSelectionFrom', () => {
     it('drops an administrative level and the ones below it, in place and unreported', () => {
       mockUseParams.mockReturnValue({ stateSlug: 'as' })
