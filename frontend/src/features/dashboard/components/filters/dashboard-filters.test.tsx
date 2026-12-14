@@ -52,6 +52,7 @@ const renderDashboardFilters = (overrides: Partial<DashboardFiltersProps> = {}) 
     selectedBlock: '',
     selectedGramPanchayat: '',
     selectedVillage: '',
+    selectedHabitation: '',
     selectedScheme: '',
     selectedDuration: null,
     selectedDepartmentState: '',
@@ -70,6 +71,7 @@ const renderDashboardFilters = (overrides: Partial<DashboardFiltersProps> = {}) 
     onDistrictChange: jest.fn(),
     onBlockChange: jest.fn(),
     onGramPanchayatChange: jest.fn(),
+    onHabitationChange: jest.fn(),
     setSelectedVillage: jest.fn(),
     setSelectedScheme: jest.fn(),
     setSelectedDuration: jest.fn(),
@@ -189,6 +191,7 @@ describe('DashboardFilters', () => {
             selectedBlock=""
             selectedGramPanchayat=""
             selectedVillage=""
+            selectedHabitation=""
             selectedScheme=""
             selectedDuration={null}
             selectedDepartmentState=""
@@ -207,6 +210,7 @@ describe('DashboardFilters', () => {
             onDistrictChange={jest.fn()}
             onBlockChange={jest.fn()}
             onGramPanchayatChange={jest.fn()}
+            onHabitationChange={jest.fn()}
             setSelectedVillage={jest.fn()}
             setSelectedScheme={jest.fn()}
             setSelectedDuration={jest.fn()}
@@ -278,6 +282,7 @@ describe('DashboardFilters', () => {
           selectedBlock=""
           selectedGramPanchayat=""
           selectedVillage=""
+          selectedHabitation=""
           selectedScheme=""
           selectedDuration={null}
           selectedDepartmentState=""
@@ -296,6 +301,7 @@ describe('DashboardFilters', () => {
           onDistrictChange={setSelectedDistrict}
           onBlockChange={jest.fn()}
           onGramPanchayatChange={jest.fn()}
+          onHabitationChange={jest.fn()}
           setSelectedVillage={jest.fn()}
           setSelectedScheme={jest.fn()}
           setSelectedDuration={jest.fn()}
@@ -622,6 +628,7 @@ describe('DashboardFilters', () => {
           selectedBlock=""
           selectedGramPanchayat=""
           selectedVillage=""
+          selectedHabitation=""
           selectedScheme=""
           selectedDuration={null}
           selectedDepartmentState={selectedDepartmentState}
@@ -641,6 +648,7 @@ describe('DashboardFilters', () => {
           onDistrictChange={jest.fn()}
           onBlockChange={jest.fn()}
           onGramPanchayatChange={jest.fn()}
+          onHabitationChange={jest.fn()}
           setSelectedVillage={jest.fn()}
           setSelectedScheme={jest.fn()}
           setSelectedDuration={jest.fn()}
@@ -1183,6 +1191,7 @@ describe('DashboardFilters', () => {
           selectedBlock="patancheru"
           selectedGramPanchayat="isnapur"
           selectedVillage={selectedVillage}
+          selectedHabitation=""
           selectedScheme=""
           selectedDuration={null}
           selectedDepartmentState=""
@@ -1201,6 +1210,7 @@ describe('DashboardFilters', () => {
           onDistrictChange={jest.fn()}
           onBlockChange={jest.fn()}
           onGramPanchayatChange={jest.fn()}
+          onHabitationChange={jest.fn()}
           setSelectedVillage={setSelectedVillage}
           setSelectedScheme={jest.fn()}
           setSelectedDuration={jest.fn()}
@@ -1290,6 +1300,7 @@ describe('DashboardFilters', () => {
           selectedBlock={selectedBlock}
           selectedGramPanchayat={selectedGramPanchayat}
           selectedVillage={selectedVillage}
+          selectedHabitation=""
           selectedScheme=""
           selectedDuration={null}
           selectedDepartmentState=""
@@ -1309,6 +1320,7 @@ describe('DashboardFilters', () => {
           onDistrictChange={handleDistrictChange}
           onBlockChange={handleBlockChange}
           onGramPanchayatChange={handleGramPanchayatChange}
+          onHabitationChange={jest.fn()}
           setSelectedVillage={setSelectedVillage}
           setSelectedScheme={jest.fn()}
           setSelectedDuration={jest.fn()}
@@ -1407,6 +1419,7 @@ describe('DashboardFilters', () => {
           selectedBlock={selectedBlock}
           selectedGramPanchayat={selectedGramPanchayat}
           selectedVillage={selectedVillage}
+          selectedHabitation=""
           selectedScheme=""
           selectedDuration={null}
           selectedDepartmentState=""
@@ -1426,6 +1439,7 @@ describe('DashboardFilters', () => {
           onDistrictChange={handleDistrictChange}
           onBlockChange={handleBlockChange}
           onGramPanchayatChange={handleGramPanchayatChange}
+          onHabitationChange={jest.fn()}
           setSelectedVillage={setSelectedVillage}
           setSelectedScheme={jest.fn()}
           setSelectedDuration={jest.fn()}
@@ -1489,6 +1503,7 @@ describe('DashboardFilters', () => {
         selectedBlock=""
         selectedGramPanchayat=""
         selectedVillage=""
+        selectedHabitation=""
         selectedScheme=""
         selectedDuration={null}
         selectedDepartmentState=""
@@ -1507,6 +1522,7 @@ describe('DashboardFilters', () => {
         onDistrictChange={jest.fn()}
         onBlockChange={jest.fn()}
         onGramPanchayatChange={jest.fn()}
+        onHabitationChange={jest.fn()}
         setSelectedVillage={jest.fn()}
         setSelectedScheme={jest.fn()}
         setSelectedDuration={jest.fn()}
@@ -1566,5 +1582,274 @@ describe('DashboardFilters', () => {
 
     expect(screen.queryByRole('button', { name: /Breadcrumb: Assam/i })).toBeNull()
     expect(screen.queryByTestId('search-trail-closed')).toBeNull()
+  })
+
+  describe('the sixth level', () => {
+    // The same tree serves both hierarchies: the root, then one location per level down to two
+    // level-5 locations, the first of which has two level-6 children.
+    const CHILDREN_BY_PARENT_ID: Record<number, { id: number; title: string }[]> = {
+      101: [{ id: 201, title: 'North' }],
+      201: [{ id: 301, title: 'Central' }],
+      301: [{ id: 401, title: 'East' }],
+      401: [
+        { id: 501, title: 'Riverside' },
+        { id: 502, title: 'Hilltop' },
+      ],
+      501: [
+        { id: 601, title: 'Lower Hamlet' },
+        { id: 602, title: 'Upper Hamlet' },
+      ],
+    }
+    const LOWER_HAMLET = '601:601:lower-hamlet'
+    const TABS = [
+      {
+        tab: 'administrative',
+        levelTitles: ['State', 'District', 'Block', 'Gram Panchayat', 'Village'],
+        levelFivePanel: 'Villages (2)',
+        upToLevelFour: {
+          selectedState: 'assam',
+          selectedDistrict: '201:201:north',
+          selectedBlock: '301:301:central',
+          selectedGramPanchayat: '401:401:east',
+        },
+        levelFive: { selectedVillage: '501:501:riverside' },
+        sixthLevel: { selectedHabitation: LOWER_HAMLET },
+        fallbackLevelName: 'Habitation',
+        fallbackPanel: 'Habitations (2)',
+      },
+      {
+        tab: 'departmental',
+        levelTitles: ['State', 'Zone', 'Circle', 'Division', 'Sub Division'],
+        levelFivePanel: 'Sub Divisions (2)',
+        upToLevelFour: {
+          filterTabIndex: 1,
+          isDepartmentStateSelected: true,
+          selectedState: 'assam',
+          selectedDepartmentState: 'assam',
+          selectedDepartmentZone: '201:201:north',
+          selectedDepartmentCircle: '301:301:central',
+          selectedDepartmentDivision: '401:401:east',
+        },
+        levelFive: { selectedDepartmentSubdivision: '501:501:riverside' },
+        sixthLevel: { selectedDepartmentVillage: LOWER_HAMLET },
+        fallbackLevelName: 'Village',
+        fallbackPanel: 'Villages (2)',
+      },
+    ] satisfies {
+      tab: string
+      levelTitles: string[]
+      levelFivePanel: string
+      upToLevelFour: Partial<DashboardFiltersProps>
+      levelFive: Partial<DashboardFiltersProps>
+      sixthLevel: Partial<DashboardFiltersProps>
+      fallbackLevelName: string
+      fallbackPanel: string
+    }[]
+
+    const mockHierarchyTitles = (titles: string[]) => {
+      mockUseLocationHierarchyQuery.mockReturnValue({
+        data: {
+          data: {
+            levels: titles.map((title, index) => ({ level: index + 1, levelName: [{ title }] })),
+          },
+        },
+      })
+    }
+
+    const renderWithHandlers = (props: Partial<DashboardFiltersProps>) => {
+      const handlers = {
+        setSelectedVillage: jest.fn(),
+        onHabitationChange: jest.fn(),
+        onDepartmentSubdivisionChange: jest.fn(),
+        onDepartmentVillageChange: jest.fn(),
+        onActiveTrailChange: jest.fn(),
+      }
+      renderDashboardFilters({ ...handlers, ...props })
+      return handlers
+    }
+
+    beforeEach(() => {
+      mockUseLocationSearchQuery.mockReturnValue({
+        data: {
+          totalStatesCount: 1,
+          states: [
+            { value: 'assam', label: 'Assam', tenantId: 17, tenantCode: 'AS', status: 'ACTIVE' },
+          ],
+        },
+      })
+      mockUseLocationChildrenQuery.mockImplementation((args?: unknown) => {
+        const { parentId } = (args ?? {}) as { parentId?: number }
+        if (parentId === undefined) {
+          return { data: { data: [{ id: 101, title: 'Assam', lgdCode: 18 }] } }
+        }
+        const children = CHILDREN_BY_PARENT_ID[parentId]
+        return { data: children ? { data: children } : undefined }
+      })
+    })
+
+    it.each(TABS)(
+      'adds no sixth slot on the $tab tab when the hierarchy has five levels',
+      ({ levelTitles, levelFivePanel, upToLevelFour, levelFive, sixthLevel }) => {
+        mockHierarchyTitles(levelTitles)
+
+        renderWithHandlers({ ...upToLevelFour, ...levelFive, ...sixthLevel })
+
+        expect(screen.getByRole('button', { name: 'Breadcrumb: Riverside' })).toBeTruthy()
+        expect(screen.queryByRole('button', { name: 'Breadcrumb: Lower Hamlet' })).toBeNull()
+        expect(mockUseLocationChildrenQuery).not.toHaveBeenCalledWith(
+          expect.objectContaining({ parentId: 501 })
+        )
+
+        fireEvent.focus(screen.getByRole('textbox'))
+
+        expect(screen.getByText(levelFivePanel)).toBeTruthy()
+        expect(screen.queryByText('Lower Hamlet')).toBeNull()
+      }
+    )
+
+    it.each(TABS)(
+      "offers the level-5 selection's children in a sixth slot on the $tab tab",
+      ({ tab, levelTitles, upToLevelFour, levelFive }) => {
+        mockHierarchyTitles([...levelTitles, 'Hamlet'])
+
+        const handlers = renderWithHandlers({ ...upToLevelFour, ...levelFive })
+        fireEvent.focus(screen.getByRole('textbox'))
+
+        expect(screen.getByText('Hamlets (2)')).toBeTruthy()
+        fireEvent.click(screen.getByRole('button', { name: 'Lower Hamlet' }))
+
+        const sixthLevelHandler =
+          tab === 'administrative'
+            ? handlers.onHabitationChange
+            : handlers.onDepartmentVillageChange
+        expect(sixthLevelHandler).toHaveBeenCalledWith(LOWER_HAMLET)
+        // The sixth level is the deepest, so picking one closes the panel.
+        expect(screen.queryByText('Hamlets (2)')).toBeNull()
+      }
+    )
+
+    it.each(TABS)(
+      'keeps the panel open after a level-5 pick on the $tab tab when a sixth level follows',
+      ({ tab, levelTitles, levelFivePanel, upToLevelFour }) => {
+        mockHierarchyTitles([...levelTitles, 'Hamlet'])
+
+        const handlers = renderWithHandlers(upToLevelFour)
+        fireEvent.focus(screen.getByRole('textbox'))
+        fireEvent.click(screen.getByRole('button', { name: 'Riverside' }))
+
+        const levelFiveHandler =
+          tab === 'administrative'
+            ? handlers.setSelectedVillage
+            : handlers.onDepartmentSubdivisionChange
+        expect(levelFiveHandler).toHaveBeenCalledWith('501:501:riverside')
+        expect(screen.getByText(levelFivePanel)).toBeTruthy()
+      }
+    )
+
+    it.each(TABS)(
+      "captions the sixth chip with the hierarchy's level-6 name on the $tab tab",
+      ({ levelTitles, upToLevelFour, levelFive, sixthLevel, fallbackLevelName }) => {
+        mockHierarchyTitles([...levelTitles, 'Hamlet'])
+
+        renderWithHandlers({ ...upToLevelFour, ...levelFive, ...sixthLevel })
+
+        expect(screen.getByRole('button', { name: 'Breadcrumb: Lower Hamlet' })).toBeTruthy()
+        expect(screen.getByText('Hamlet')).toBeTruthy()
+        expect(screen.queryByText(fallbackLevelName)).toBeNull()
+      }
+    )
+
+    it.each(TABS)(
+      'falls back to the translated level-6 name on the $tab tab',
+      ({ levelTitles, upToLevelFour, levelFive, sixthLevel, fallbackLevelName, fallbackPanel }) => {
+        mockHierarchyTitles([...levelTitles, ''])
+
+        renderWithHandlers({ ...upToLevelFour, ...levelFive, ...sixthLevel })
+
+        expect(screen.getByText(fallbackLevelName)).toBeTruthy()
+
+        fireEvent.focus(screen.getByRole('textbox'))
+
+        expect(screen.getByText(fallbackPanel)).toBeTruthy()
+      }
+    )
+
+    it('drops the habitation when its chip is cleared', () => {
+      const [lgd] = TABS
+      mockHierarchyTitles([...lgd.levelTitles, 'Hamlet'])
+
+      const handlers = renderWithHandlers({
+        ...lgd.upToLevelFour,
+        ...lgd.levelFive,
+        ...lgd.sixthLevel,
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Clear breadcrumb Lower Hamlet' }))
+
+      // Re-selecting the village blanks the habitation below it.
+      expect(handlers.setSelectedVillage).toHaveBeenCalledWith('501:501:riverside')
+      expect(handlers.onActiveTrailChange).not.toHaveBeenCalled()
+    })
+
+    it("keeps the village's view when its chip is clicked without a habitation", () => {
+      const [lgd] = TABS
+      mockHierarchyTitles([...lgd.levelTitles, 'Hamlet'])
+
+      const handlers = renderWithHandlers({ ...lgd.upToLevelFour, ...lgd.levelFive })
+      fireEvent.click(screen.getByRole('button', { name: 'Breadcrumb: Riverside' }))
+
+      expect(handlers.onActiveTrailChange).toHaveBeenCalledWith(4)
+      expect(handlers.setSelectedVillage).not.toHaveBeenCalled()
+    })
+
+    it('clears the departmental village when its chip is cleared', () => {
+      const [, departmental] = TABS
+      mockHierarchyTitles([...departmental.levelTitles, 'Hamlet'])
+
+      const handlers = renderWithHandlers({
+        ...departmental.upToLevelFour,
+        ...departmental.levelFive,
+        ...departmental.sixthLevel,
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Clear breadcrumb Lower Hamlet' }))
+
+      expect(handlers.onDepartmentVillageChange).toHaveBeenCalledWith('')
+    })
+
+    it.each(TABS)(
+      'drops the sixth level when its chip is cleared in single-tenant mode on the $tab tab',
+      ({ tab, levelTitles, upToLevelFour, levelFive, sixthLevel }) => {
+        mockHierarchyTitles([...levelTitles, 'Hamlet'])
+
+        const handlers = renderWithHandlers({
+          ...upToLevelFour,
+          ...levelFive,
+          ...sixthLevel,
+          isSingleTenantMode: true,
+        })
+        fireEvent.click(screen.getByRole('button', { name: 'Clear breadcrumb Lower Hamlet' }))
+
+        // Re-selecting the level-5 location blanks the level-6 one below it.
+        const levelFiveHandler =
+          tab === 'administrative'
+            ? handlers.setSelectedVillage
+            : handlers.onDepartmentSubdivisionChange
+        expect(levelFiveHandler).toHaveBeenCalledWith('501:501:riverside')
+      }
+    )
+
+    it('re-selects the departmental village when its chip is clicked in single-tenant mode', () => {
+      const [, departmental] = TABS
+      mockHierarchyTitles([...departmental.levelTitles, 'Hamlet'])
+
+      const handlers = renderWithHandlers({
+        ...departmental.upToLevelFour,
+        ...departmental.levelFive,
+        ...departmental.sixthLevel,
+        isSingleTenantMode: true,
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Breadcrumb: Lower Hamlet' }))
+
+      expect(handlers.onDepartmentVillageChange).toHaveBeenCalledWith(LOWER_HAMLET)
+    })
   })
 })

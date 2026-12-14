@@ -8,6 +8,7 @@ const NOTHING_BELOW_STATE: Omit<LayoutLevelSelection, 'hierarchyType'> = {
   isHierarchyThirdLevelSelected: false,
   isHierarchyFourthLevelSelected: false,
   isHierarchyLeafSelected: false,
+  isHabitationSelected: false,
   isDepartmentVillageSelected: false,
 }
 
@@ -83,5 +84,40 @@ describe('resolveLayoutLevel', () => {
         isDepartmentVillageSelected: true,
       })
     ).toBe('DEPARTMENT_4')
+  })
+
+  it('draws the LGD habitation, the level-6 leaf, as LGD_6', () => {
+    expect(
+      resolveLayoutLevel({
+        ...NOTHING_BELOW_STATE,
+        ...TRAIL_TO_LEVEL_4,
+        hierarchyType: 'LGD',
+        isHierarchyLeafSelected: true,
+        isHabitationSelected: true,
+      })
+    ).toBe('LGD_6')
+  })
+
+  it('ignores the habitation on the departmental tab', () => {
+    expect(
+      resolveLayoutLevel({
+        ...NOTHING_BELOW_STATE,
+        ...TRAIL_TO_LEVEL_4,
+        hierarchyType: 'DEPARTMENT',
+        isHierarchyLeafSelected: true,
+        isHabitationSelected: true,
+      })
+    ).toBe('DEPARTMENT_5')
+  })
+
+  it('needs a leaf selection before the habitation counts', () => {
+    expect(
+      resolveLayoutLevel({
+        ...NOTHING_BELOW_STATE,
+        ...TRAIL_TO_LEVEL_4,
+        hierarchyType: 'LGD',
+        isHabitationSelected: true,
+      })
+    ).toBe('LGD_4')
   })
 })

@@ -15,6 +15,7 @@ const STATE_LEVEL: LayoutParams = {
   isHierarchyThirdLevelSelected: false,
   isHierarchyFourthLevelSelected: false,
   isHierarchyLeafSelected: false,
+  isHabitationSelected: false,
   isDepartmentVillageSelected: false,
   dashboardLayout: null,
   hasResolvedTenantPublicConfig: true,
@@ -130,5 +131,17 @@ describe('useCentralDashboardLayout', () => {
       rows: DEFAULT_LAYOUTS.DEPARTMENT_6,
       source: 'builtIn',
     })
+  })
+
+  it('draws the LGD level 6 as a leaf', () => {
+    const { layout } = renderLayout({
+      isHierarchySecondLevelSelected: true,
+      isHierarchyThirdLevelSelected: true,
+      isHierarchyFourthLevelSelected: true,
+      isHierarchyLeafSelected: true,
+      isHabitationSelected: true,
+    })
+
+    expect(layout).toEqual({ levelKey: 'LGD_6', rows: DEFAULT_LAYOUTS.LGD_6, source: 'builtIn' })
   })
 })

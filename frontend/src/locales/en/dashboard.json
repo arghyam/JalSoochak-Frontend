@@ -48,7 +48,8 @@
       "districts": "Districts",
       "blocks": "Blocks",
       "gramPanchayats": "Gram Panchayats",
-      "villages": "Villages"
+      "villages": "Villages",
+      "habitations": "Habitations"
     },
     "searchBy": {
       "label": "Search by {{label}}",
@@ -60,7 +61,8 @@
       "zone": "Zone",
       "circle": "Circle",
       "division": "Division",
-      "subDivision": "Sub Division"
+      "subDivision": "Sub Division",
+      "habitation": "Habitation"
     },
     "noOptions": {
       "states": "No states found",

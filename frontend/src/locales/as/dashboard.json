@@ -48,7 +48,8 @@
       "districts": "জিলা",
       "blocks": "ব্লক",
       "gramPanchayats": "গ্ৰাম পঞ্চায়ত",
-      "villages": "গাঁও"
+      "villages": "গাঁও",
+      "habitations": "Habitations"
     },
     "searchBy": {
       "label": "{{label}}ৰে অনুসন্ধান কৰক",
@@ -60,7 +61,8 @@
       "zone": "অঞ্চল",
       "circle": "চাৰ্কল",
       "division": "ডিভিজন",
-      "subDivision": "চাব-ডিভিজন"
+      "subDivision": "চাব-ডিভিজন",
+      "habitation": "Habitation"
     },
     "noOptions": {
       "states": "কোনো ৰাজ্য পোৱা নগ'ল",

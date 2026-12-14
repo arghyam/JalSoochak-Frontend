@@ -23,6 +23,7 @@ import { useDashboardDefaultDateRange } from '../../utils/default-duration'
 import { useLocationSearchAnalytics } from '../../hooks/use-location-search-analytics'
 import { useOnboardedLocationOptions } from '../../hooks/use-onboarded-location-options'
 import { isActiveTenantStatus } from '../../utils/central-dashboard-helpers'
+import { hasHierarchyLevel } from '../../utils/location-hierarchy'
 import type { HierarchyType } from '../../services/api/dashboard-api'
 import type { TenantChildLocation } from '../../services/api/dashboard-api'
 
@@ -38,6 +39,8 @@ type DashboardFiltersProps = {
   selectedBlock: string
   selectedGramPanchayat: string
   selectedVillage: string
+  /** The LGD habitation, the optional sixth level. */
+  selectedHabitation: string
   selectedScheme: string
   selectedDuration: DateRange | null
   durationDateFormat?: string
@@ -59,6 +62,7 @@ type DashboardFiltersProps = {
   onDistrictChange: (value: string) => void
   onBlockChange: (value: string) => void
   onGramPanchayatChange: (value: string) => void
+  onHabitationChange: (value: string) => void
   setSelectedVillage: Dispatch<SetStateAction<string>>
   setSelectedScheme: Dispatch<SetStateAction<string>>
   setSelectedDuration: Dispatch<SetStateAction<DateRange | null>>
@@ -81,6 +85,7 @@ type LocationOption = SearchableSelectOption & {
   analyticsId?: number
 }
 const LOCATION_VALUE_SEPARATOR = ':'
+const NO_LOCATION_OPTIONS: LocationOption[] = []
 const sortByLabelAsc = <T extends { label: string }>(items: T[]): T[] =>
   [...items].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }))
 
@@ -164,6 +169,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
     selectedBlock,
     selectedGramPanchayat,
     selectedVillage,
+    selectedHabitation,
     activeTrailIndex,
     selectedDuration,
     durationDateFormat,
@@ -175,6 +181,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
     onDistrictChange,
     onBlockChange,
     onGramPanchayatChange,
+    onHabitationChange,
     setSelectedVillage,
     onActiveTrailChange,
     setSelectedDuration,
@@ -226,9 +233,9 @@ export function DashboardFilters(props: DashboardFiltersProps) {
   const activeSelectedGramPanchayat = isDepartmentTab
     ? selectedDepartmentDivision
     : selectedGramPanchayat
-  const activeSelectedVillage = isDepartmentTab
-    ? selectedDepartmentSubdivision || selectedDepartmentVillage
-    : selectedVillage
+  const activeSelectedVillage = isDepartmentTab ? selectedDepartmentSubdivision : selectedVillage
+  // The optional sixth level: the departmental village or the LGD habitation.
+  const activeSelectedSixthLevel = isDepartmentTab ? selectedDepartmentVillage : selectedHabitation
   const { data: rootLocationsData } = useLocationChildrenQuery({
     tenantId: selectedTenant?.tenantId,
     hierarchyType,
@@ -363,6 +370,32 @@ export function DashboardFilters(props: DashboardFiltersProps) {
     acc[levelNumber] = levelTitle
     return acc
   }, {})
+  // The sixth slot shows only once the hierarchy is known to have a level 6, so a five-level
+  // tenant sees no change and makes no extra calls.
+  const hasSixthLevel = hasHierarchyLevel(locationHierarchyData, 6) === true
+  const sixthLevelParentId = hasSixthLevel
+    ? (parseLocationId(activeSelectedVillage) ??
+      findLocationOption(villageApiOptions, activeSelectedVillage)?.locationId)
+    : undefined
+  const { data: sixthLevelLocationsData } = useLocationChildrenQuery({
+    tenantId: selectedTenant?.tenantId,
+    hierarchyType,
+    parentId: sixthLevelParentId,
+    tenantCode: selectedTenant?.tenantCode,
+    enabled: Boolean(selectedTenant?.tenantId && sixthLevelParentId),
+  })
+  const sixthLevelLocationOptions = useMemo(
+    () => mapLocationOptions(sixthLevelLocationsData?.data),
+    [sixthLevelLocationsData?.data]
+  )
+  const { options: sixthLevelOptions } = useOnboardedLocationOptions({
+    tenantId: selectedTenant?.tenantId,
+    hierarchyType,
+    parentId: sixthLevelParentId,
+    // Without a parent the children query's key is the root list's, so its data isn't ours.
+    options: sixthLevelParentId ? sixthLevelLocationOptions : NO_LOCATION_OPTIONS,
+  })
+  const visibleSixthLevelSelection = hasSixthLevel ? activeSelectedSixthLevel : ''
   const toPluralLabel = (value: string): string => {
     const localized = localizeDepartmentHierarchyLabel(value, 'plural', i18n, t)
     if (localized !== value) {
@@ -393,6 +426,12 @@ export function DashboardFilters(props: DashboardFiltersProps) {
   const villageLabel = toPluralLabel(
     hierarchyLabelByLevel[5] ?? t('filters.options.villages', 'Villages')
   )
+  const sixthLevelLabel = toPluralLabel(
+    hierarchyLabelByLevel[6] ??
+      (isDepartmentTab
+        ? t('filters.options.villages', 'Villages')
+        : t('filters.options.habitations', 'Habitations'))
+  )
   // Singular per-level names shown as a caption under each breadcrumb chip.
   // Prefers tenant-specific hierarchy titles (API) and falls back to the shared
   // `filters.searchBy.*` i18n keys, which exist in all three locales.
@@ -403,6 +442,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
         hierarchyLabelByLevel[3] ?? t('filters.searchBy.circle', 'Circle'),
         hierarchyLabelByLevel[4] ?? t('filters.searchBy.division', 'Division'),
         hierarchyLabelByLevel[5] ?? t('filters.searchBy.subDivision', 'Sub Division'),
+        hierarchyLabelByLevel[6] ?? t('filters.searchBy.village', 'Village'),
       ]
     : [
         hierarchyLabelByLevel[1] ?? t('filters.searchBy.stateUt', 'State/UT'),
@@ -410,6 +450,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
         hierarchyLabelByLevel[3] ?? t('filters.searchBy.block', 'Block'),
         hierarchyLabelByLevel[4] ?? t('filters.searchBy.gramPanchayat', 'Gram Panchayat'),
         hierarchyLabelByLevel[5] ?? t('filters.searchBy.village', 'Village'),
+        hierarchyLabelByLevel[6] ?? t('filters.searchBy.habitation', 'Habitation'),
       ]
   const findLabel = (value: string, options: SearchableSelectOption[]): string | null => {
     if (!value) return null
@@ -446,6 +487,10 @@ export function DashboardFilters(props: DashboardFiltersProps) {
       label: findLabel(activeSelectedVillage, resolvedVillageOptions),
       level: singularLevelLabels[4],
     },
+    {
+      label: findLabel(visibleSixthLevelSelection, sixthLevelOptions),
+      level: singularLevelLabels[5],
+    },
   ]
 
   // In single-tenant mode, drop the state entry (index 0) before filtering so a
@@ -463,6 +508,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
     activeSelectedBlock,
     activeSelectedGramPanchayat,
     activeSelectedVillage,
+    visibleSixthLevelSelection,
   ].join('|')
   const searchResetTrigger = `${selectionResetKey}|manual:${manualSearchResetCounter}`
 
@@ -478,6 +524,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
     activeSelectedBlock,
     activeSelectedGramPanchayat,
     activeSelectedVillage,
+    visibleSixthLevelSelection,
   ] as const
   const { effectiveTrailIndex: computedTrailIndex } = computeTrailIndices(
     trailSelectionValues,
@@ -488,12 +535,15 @@ export function DashboardFilters(props: DashboardFiltersProps) {
   const hasSelectedDistrict = computedTrailIndex >= 1 && Boolean(activeSelectedDistrict)
   const hasSelectedBlock = computedTrailIndex >= 2 && Boolean(activeSelectedBlock)
   const hasSelectedGramPanchayat = computedTrailIndex >= 3 && Boolean(activeSelectedGramPanchayat)
+  const hasSelectedVillage = computedTrailIndex >= 4 && Boolean(activeSelectedVillage)
+  const isSixthLevelPanel = hasSixthLevel && hasSelectedVillage
   // In single-tenant mode, offset the active chip index by -1 to match the sliced trail (no state chip)
   const effectiveTrailIndex = isSingleTenantMode
     ? Math.max(-1, computedTrailIndex - 1)
     : computedTrailIndex
   const searchByLabel = (() => {
     if (isDepartmentTab) {
+      if (isSixthLevelPanel) return t('filters.searchBy.village', 'Village')
       if (hasSelectedGramPanchayat) return t('filters.searchBy.subDivision', 'Sub Division')
       if (hasSelectedBlock) return t('filters.searchBy.division', 'Division')
       if (hasSelectedDistrict) return t('filters.searchBy.circle', 'Circle')
@@ -501,6 +551,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
       return t('filters.searchBy.stateUt', 'State/UT')
     }
 
+    if (isSixthLevelPanel) return t('filters.searchBy.habitation', 'Habitation')
     if (hasSelectedGramPanchayat) return t('filters.searchBy.village', 'Village')
     if (hasSelectedBlock) return t('filters.searchBy.gramPanchayat', 'Gram Panchayat')
     if (hasSelectedDistrict) return t('filters.searchBy.block', 'Block')
@@ -553,13 +604,18 @@ export function DashboardFilters(props: DashboardFiltersProps) {
     : onGramPanchayatChange
   const villageSelectionHandler = isDepartmentTab
     ? (onDepartmentSubdivisionChange ??
-      onDepartmentVillageChange ??
       ((value: string) => {
         setSelectedDepartmentSubdivision?.(value)
         setSelectedDepartmentVillage?.('')
       }))
     : setSelectedVillage
-  const breadcrumbPanelConfig = hasSelectedGramPanchayat
+  const sixthLevelSelectionHandler = isDepartmentTab
+    ? (onDepartmentVillageChange ??
+      ((value: string) => {
+        setSelectedDepartmentVillage?.(value)
+      }))
+    : onHabitationChange
+  const shallowerPanelConfig = hasSelectedGramPanchayat
     ? {
         options: resolvedVillageOptions,
         label: villageLabel,
@@ -598,7 +654,28 @@ export function DashboardFilters(props: DashboardFiltersProps) {
               noOptionsText: getNoOptionsText(stateLabel),
               onSelect: rootSelectionHandler,
             }
-  const shouldCloseOnOptionSelect = hasSelectedGramPanchayat
+  const breadcrumbPanelConfig = isSixthLevelPanel
+    ? {
+        options: sixthLevelOptions,
+        label: sixthLevelLabel,
+        totalCount: sixthLevelOptions.length,
+        noOptionsText: getNoOptionsText(sixthLevelLabel),
+        onSelect: sixthLevelSelectionHandler,
+      }
+    : shallowerPanelConfig
+  // The panel closes once the deepest level the hierarchy has is picked.
+  const shouldCloseOnOptionSelect = hasSixthLevel ? isSixthLevelPanel : hasSelectedGramPanchayat
+
+  // The village chip drops a selected habitation, like every chip above it drops what's below.
+  // Without one it only moves the active chip, so the village keeps its selected scheme.
+  const selectVillageTrailEntry = (rawTrailIndex: number) => {
+    if (activeSelectedSixthLevel) {
+      villageSelectionHandler(activeSelectedVillage)
+      return
+    }
+
+    onActiveTrailChange?.(rawTrailIndex)
+  }
 
   const handleTrailSelect = (trailIndex: number) => {
     if (isDepartmentTab) {
@@ -632,6 +709,11 @@ export function DashboardFilters(props: DashboardFiltersProps) {
           return
         }
 
+        if (trailIndex === 4) {
+          sixthLevelSelectionHandler(activeSelectedSixthLevel)
+          return
+        }
+
         return
       }
 
@@ -660,11 +742,17 @@ export function DashboardFilters(props: DashboardFiltersProps) {
         return
       }
 
+      if (trailIndex === 4) {
+        sixthLevelSelectionHandler('')
+        return
+      }
+
       return
     }
 
     // In single-tenant mode the displayed trail starts at district (state chip is hidden).
-    // Display indices: -1 = clear district, 0 = district, 1 = block, 2 = GP, 3 = village
+    // Display indices: -1 = clear district, 0 = district, 1 = block, 2 = GP, 3 = village,
+    // 4 = habitation
     // Do NOT use rootSelectionHandler here — it is a no-op in single-tenant mode.
     if (isSingleTenantMode) {
       if (trailIndex < 0) {
@@ -688,12 +776,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
       }
 
       if (trailIndex === 3) {
-        if (activeSelectedVillage === selectedVillage) {
-          onActiveTrailChange?.(trailIndex + 1)
-          return
-        }
-
-        villageSelectionHandler(activeSelectedVillage)
+        selectVillageTrailEntry(trailIndex + 1)
         return
       }
 
@@ -727,12 +810,7 @@ export function DashboardFilters(props: DashboardFiltersProps) {
     }
 
     if (trailIndex === 4) {
-      if (activeSelectedVillage === selectedVillage) {
-        onActiveTrailChange?.(trailIndex)
-        return
-      }
-
-      villageSelectionHandler(activeSelectedVillage)
+      selectVillageTrailEntry(trailIndex)
       return
     }
 
