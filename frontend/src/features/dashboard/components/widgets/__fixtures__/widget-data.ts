@@ -1,4 +1,9 @@
-import type { EntityPerformance, WaterSupplyOutageData } from '../../../types'
+import type {
+  EntityPerformance,
+  PumpOperatorPerformanceData,
+  VillagePumpOperatorDetails,
+  WaterSupplyOutageData,
+} from '../../../types'
 import type { DashboardWidgetData } from '../dashboard-widget-props'
 
 const noop = () => undefined
@@ -22,6 +27,28 @@ export const OUTAGE_REASONS: WaterSupplyOutageData = {
   pumpFailure: 0,
   valveIssue: 0,
   sourceDrying: 0,
+}
+
+export const SCHEME_ROW: PumpOperatorPerformanceData = {
+  id: 'scheme-1',
+  name: 'Scheme 1',
+  village: 'Village 1',
+  block: 'Block 1',
+  reportingRate: 90,
+  photoCompliance: 85,
+  waterSupplied: 50,
+}
+
+/** The leaf's placeholder operator: its scheme, with every other detail unknown. */
+export const LEAF_PUMP_OPERATOR: VillagePumpOperatorDetails = {
+  schemeId: 3,
+  schemeName: 'Rural Water Supply 001',
+  name: 'N/A',
+  scheme: 'Rural Water Supply 001 / 3',
+  stationLocation: 'N/A',
+  lastSubmission: 'N/A',
+  reportingRate: 'N/A',
+  missingSubmissionCount: 'N/A',
 }
 
 /** Widget data for tests: every query settled with data. Override a section by spreading. */
@@ -88,5 +115,41 @@ export const buildWidgetData = (): DashboardWidgetData => ({
     isTimeViewEnabled: true,
     timeScale: 'day',
     onTimeScaleChange: noop,
+  },
+  readingSubmissionStatus: {
+    data: [{ label: 'Compliant Submissions', value: 60 }],
+    isLoading: false,
+    isError: false,
+  },
+  readingSubmissionRate: { data: [CHILD_REGION], isLoading: false, isError: false },
+  schemePerformance: {
+    statusCounts: {
+      data: {
+        workStatus: [{ code: 1, label: 'Ongoing', count: 10 }],
+        operatingStatus: [{ code: 1, label: 'Operative', count: 10 }],
+        total: 15,
+      },
+      isLoading: false,
+      isError: false,
+    },
+    table: {
+      data: [SCHEME_ROW],
+      isLoading: false,
+      isError: false,
+      page: 1,
+      totalPages: 1,
+      onPageChange: noop,
+      sortBy: 'reportingRate',
+      sortDirection: 'desc',
+      onSortChange: noop,
+      isDownloading: false,
+      onDownload: noop,
+    },
+  },
+  readingCompliance: {
+    pumpOperator: LEAF_PUMP_OPERATOR,
+    tenantCode: 'as',
+    schemeId: 3,
+    schemeIds: [3],
   },
 })

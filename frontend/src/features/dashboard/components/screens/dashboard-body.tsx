@@ -87,7 +87,6 @@ type DashboardBodyProps = {
   operatorsPerformanceTable: PumpOperatorPerformanceData[]
   villagePhotoEvidenceRows: DashboardData['readingCompliance']
   villagePumpOperatorDetails?: VillagePumpOperatorDetails
-  villagePumpOperators?: VillagePumpOperatorDetails[]
   tenantCode?: string
   schemeId?: number
   allSchemeIds?: number[]
@@ -168,7 +167,6 @@ export function DashboardBody({
   operatorsPerformanceTable,
   villagePhotoEvidenceRows,
   villagePumpOperatorDetails,
-  villagePumpOperators,
   tenantCode,
   schemeId,
   allSchemeIds,
@@ -454,7 +452,6 @@ export function DashboardBody({
           villagePhotoEvidenceRows={villagePhotoEvidenceRows}
           waterSupplyOutagesData={waterSupplyOutagesData}
           villagePumpOperatorDetails={villagePumpOperatorDetails}
-          villagePumpOperators={villagePumpOperators}
           tenantCode={tenantCode}
           schemeId={schemeId}
           allSchemeIds={allSchemeIds}
