@@ -10,7 +10,17 @@ import { createElement, type ReactNode } from 'react'
 import { describe, expect, it, jest } from '@jest/globals'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook } from '@testing-library/react'
+import { normalizeDashboardLayout } from '../services/api/normalizers/dashboard-layout-normalizer'
 import type { StateUtOption } from '../types'
+import type {
+  DashboardKpi,
+  DashboardLayoutWidget,
+  DashboardWidgetType,
+} from '../types/dashboard-layout'
+import withOutageChartsLayout from '../utils/dashboard-layout/__fixtures__/with-outage-charts-layout.json'
+import { NO_DATA_NEEDS, collectDataNeeds } from '../utils/dashboard-layout/dashboard-data-needs'
+import { DEFAULT_LAYOUTS } from '../utils/dashboard-layout/default-layouts'
+import { resolveLevelLayout } from '../utils/dashboard-layout/resolve-level-layout'
 import { getPreviousPeriodRange } from '../utils/formulas'
 import { useCentralDashboardQueries } from './use-central-dashboard-queries'
 
@@ -210,7 +220,11 @@ type OracleLevel =
   | 'DEPARTMENT_5'
   | 'DEPARTMENT_6'
 
-type QueryParams = Parameters<typeof useCentralDashboardQueries>[0]
+type QueryParams = Omit<Parameters<typeof useCentralDashboardQueries>[0], 'dataNeeds'>
+
+/** What the dashboard passes for a tenant without `DASHBOARD_LAYOUT`: its built-in layout's needs. */
+const builtInDataNeeds = (level: OracleLevel) =>
+  collectDataNeeds(resolveLevelLayout(level, null, { showNationalSupplyOutageCharts: false }))
 
 const NATIONAL_PARAMS: QueryParams = {
   activeTenantIds: new Set([ASSAM.tenantId as number]),
@@ -276,20 +290,21 @@ const LEVEL_PARAMS: Record<OracleLevel, QueryParams> = {
   DEPARTMENT_6: tenantLevelParams('DEPARTMENT', 6),
 }
 
-function enabledQueries(level: OracleLevel): string[] {
+function enabledQueries(level: OracleLevel, dataNeeds = builtInDataNeeds(level)): string[] {
   mockQueryCalls.length = 0
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children)
 
-  renderHook(() => useCentralDashboardQueries(LEVEL_PARAMS[level]), { wrapper })
+  renderHook(() => useCentralDashboardQueries({ ...LEVEL_PARAMS[level], dataNeeds }), { wrapper })
 
   const labels = mockQueryCalls.filter(({ options }) => options.enabled).map(labelCall)
   return [...new Set(labels)].sort()
 }
 
 // ---------------------------------------------------------------------------------------------
-// Expected query sets (captured on dev 2597c1e)
+// Expected query sets (captured on dev 2597c1e). Since queries follow the layout's data needs,
+// the built-in tenant layouts start no outage query, and the state's starts no scheme query.
 // ---------------------------------------------------------------------------------------------
 
 const NATIONAL_QUERIES = [
@@ -308,8 +323,6 @@ const NON_LEAF_QUERIES = [
   'continuousSchemes',
   'criticalSchemes',
   'currentRegularityKpi',
-  'outageReasons',
-  'outageTrend',
   'previousContinuousSchemes',
   'previousCriticalSchemes',
   'previousRegularityKpi',
@@ -324,6 +337,8 @@ const NON_LEAF_QUERIES = [
   'waterQuantityRegionWise',
 ]
 
+const STATE_QUERIES = NON_LEAF_QUERIES.filter((query) => query !== 'schemePerformance')
+
 const LEAF_QUERIES = [
   'continuousSchemes',
   'criticalSchemes',
@@ -331,7 +346,6 @@ const LEAF_QUERIES = [
   'leafPreviousQuantityKpiPeriodic',
   'leafQuantityKpiPeriodic',
   'leafRegularityKpiPeriodic',
-  'outageReasons',
   'previousContinuousSchemes',
   'previousCriticalSchemes',
   'quantityTrend',
@@ -342,12 +356,12 @@ const LEAF_QUERIES = [
 
 const EXPECTED_QUERIES: Record<OracleLevel, string[]> = {
   NATIONAL: NATIONAL_QUERIES,
-  LGD_1: NON_LEAF_QUERIES,
+  LGD_1: STATE_QUERIES,
   LGD_2: NON_LEAF_QUERIES,
   LGD_3: NON_LEAF_QUERIES,
   LGD_4: NON_LEAF_QUERIES,
   LGD_5: LEAF_QUERIES,
-  DEPARTMENT_1: NON_LEAF_QUERIES,
+  DEPARTMENT_1: STATE_QUERIES,
   DEPARTMENT_2: NON_LEAF_QUERIES,
   DEPARTMENT_3: NON_LEAF_QUERIES,
   DEPARTMENT_4: NON_LEAF_QUERIES,
@@ -367,4 +381,152 @@ describe('useCentralDashboardQueries parity', () => {
       expect(() => callsWithParams.map(labelCall)).not.toThrow()
     }
   })
+})
+
+// ---------------------------------------------------------------------------------------------
+// Data-needs gating: a tenant query starts only when a widget of the layout reads its data
+// ---------------------------------------------------------------------------------------------
+
+type TenantLevel = Exclude<OracleLevel, 'NATIONAL'>
+
+const TENANT_LEVELS = (Object.keys(LEVEL_PARAMS) as OracleLevel[]).filter(
+  (level): level is TenantLevel => level !== 'NATIONAL'
+)
+
+type WidgetEdit = (widget: DashboardLayoutWidget) => DashboardLayoutWidget | null
+
+/** The data needs of a level's built-in layout after `edit` drops (null) or changes its widgets. */
+function editedBuiltInNeeds(level: TenantLevel, edit: WidgetEdit) {
+  const rows = DEFAULT_LAYOUTS[level]
+    .map((row) => ({ ...row, widgets: row.widgets.flatMap((widget) => edit(widget) ?? []) }))
+    .filter((row) => row.widgets.length > 0)
+  return collectDataNeeds({ levelKey: level, rows, source: 'tenant' })
+}
+
+const hiding =
+  (...hidden: DashboardWidgetType[]): WidgetEdit =>
+  (widget) =>
+    hidden.includes(widget.type) ? null : widget
+
+const showingKpis =
+  (kpis: DashboardKpi[]): WidgetEdit =>
+  (widget) =>
+    widget.type === 'KPI_SUMMARY' ? { type: 'KPI_SUMMARY', options: { kpis } } : widget
+
+const without = (queries: string[], dropped: string[]) =>
+  queries.filter((query) => !dropped.includes(query))
+
+const KPI_SCHEME_COUNT_QUERIES = [
+  'continuousSchemes',
+  'criticalSchemes',
+  'previousContinuousSchemes',
+  'previousCriticalSchemes',
+]
+
+describe('useCentralDashboardQueries data-needs gating', () => {
+  it.each(TENANT_LEVELS)('%s starts no query while its layout resolves', (level) => {
+    expect(enabledQueries(level, NO_DATA_NEEDS)).toEqual([])
+  })
+
+  it("keeps the national page's queries, which no layout gates", () => {
+    expect(enabledQueries('NATIONAL', NO_DATA_NEEDS)).toEqual(NATIONAL_QUERIES)
+  })
+
+  it.each<[TenantLevel, DashboardWidgetType[], string[]]>([
+    [
+      'LGD_1',
+      ['KPI_SUMMARY'],
+      [
+        ...KPI_SCHEME_COUNT_QUERIES,
+        'currentRegularityKpi',
+        'previousRegularityKpi',
+        'previousWaterSupplyKpi',
+      ],
+    ],
+    ['LGD_3', ['MAP_PERFORMANCE'], ['tenantBoundaryGeoJson', 'waterQuantityRegionWise']],
+    [
+      'LGD_3',
+      ['MAP_PERFORMANCE', 'SCHEME_PERFORMANCE_TABLE'],
+      ['tenantBoundaries', 'tenantBoundaryGeoJson', 'waterQuantityRegionWise'],
+    ],
+    ['LGD_3', ['SCHEME_STATUS', 'SCHEME_PERFORMANCE_TABLE'], ['schemePerformance']],
+    ['LGD_4', ['QUANTITY_PERFORMANCE'], ['quantityTrend']],
+    [
+      'LGD_4',
+      ['READING_SUBMISSION_STATUS', 'READING_SUBMISSION_RATE'],
+      ['readingSubmissionRate', 'submissionStatus'],
+    ],
+    ['DEPARTMENT_2', ['REGULARITY_PERFORMANCE'], ['regularityTrend']],
+    [
+      'DEPARTMENT_2',
+      ['MAP_PERFORMANCE', 'REGULARITY_PERFORMANCE'],
+      ['averageRegularity', 'regularityTrend', 'tenantBoundaryGeoJson', 'waterQuantityRegionWise'],
+    ],
+    [
+      'LGD_5',
+      ['KPI_SUMMARY'],
+      [
+        ...KPI_SCHEME_COUNT_QUERIES,
+        'leafPreviousKpiPeriodic',
+        'leafPreviousQuantityKpiPeriodic',
+        'leafQuantityKpiPeriodic',
+        'leafRegularityKpiPeriodic',
+      ],
+    ],
+    ['LGD_5', ['READING_COMPLIANCE'], ['schemePerformance']],
+    [
+      'DEPARTMENT_5',
+      ['REGULARITY_PERFORMANCE', 'QUANTITY_PERFORMANCE'],
+      ['quantityTrend', 'regularityTrend'],
+    ],
+  ])('%s without %j turns off exactly %j', (level, hidden, turnedOff) => {
+    expect(EXPECTED_QUERIES[level]).toEqual(expect.arrayContaining(turnedOff))
+
+    expect(enabledQueries(level, editedBuiltInNeeds(level, hiding(...hidden)))).toEqual(
+      without(EXPECTED_QUERIES[level], turnedOff)
+    )
+  })
+
+  it.each<[TenantLevel, DashboardKpi[], string[]]>([
+    ['LGD_2', ['QUANTITY_MLD', 'REGULARITY'], KPI_SCHEME_COUNT_QUERIES],
+    ['DEPARTMENT_5', ['QUANTITY_LPCD'], KPI_SCHEME_COUNT_QUERIES],
+    // The map and the quantity chart still read the average water supply.
+    [
+      'LGD_2',
+      ['SCHEMES_SUPPLYING_WATER'],
+      [
+        'criticalSchemes',
+        'currentRegularityKpi',
+        'previousCriticalSchemes',
+        'previousRegularityKpi',
+        'previousWaterSupplyKpi',
+      ],
+    ],
+  ])('%s with only the KPIs %j turns off exactly %j', (level, kpis, turnedOff) => {
+    expect(EXPECTED_QUERIES[level]).toEqual(expect.arrayContaining(turnedOff))
+
+    expect(enabledQueries(level, editedBuiltInNeeds(level, showingKpis(kpis)))).toEqual(
+      without(EXPECTED_QUERIES[level], turnedOff)
+    )
+  })
+
+  const WITH_OUTAGE_CHARTS = normalizeDashboardLayout(withOutageChartsLayout, 18)
+
+  // Dev's document (levels 1-5): each built-in layout plus its level's outage charts.
+  it.each(TENANT_LEVELS.filter((level) => level !== 'DEPARTMENT_6'))(
+    '%s starts the outage queries with the outage-charts layout',
+    (level) => {
+      const layout = resolveLevelLayout(level, WITH_OUTAGE_CHARTS, {
+        showNationalSupplyOutageCharts: false,
+      })
+      const outageQueries = LEVEL_PARAMS[level].isHierarchyLeafSelected
+        ? ['outageReasons']
+        : ['outageReasons', 'outageTrend']
+
+      expect(layout.source).toBe('tenant')
+      expect(enabledQueries(level, collectDataNeeds(layout))).toEqual(
+        [...EXPECTED_QUERIES[level], ...outageQueries].sort()
+      )
+    }
+  )
 })

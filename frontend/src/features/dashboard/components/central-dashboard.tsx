@@ -211,7 +211,7 @@ export function CentralDashboard({
   })
   // A tenant URL has no tenant until the tenant list loads, so its config can't have been read yet.
   const isSelectedTenantPending = !selectedTenant && isLocationSearchLoading
-  const { layout, isLayoutResolving } = useCentralDashboardLayout({
+  const { layout, dataNeeds, isLayoutResolving } = useCentralDashboardLayout({
     // The landing view of `useCentralDashboardQueries`.
     isCentralLandingView: !hasCentralLandingFilters,
     hierarchyType,
@@ -401,6 +401,7 @@ export function CentralDashboard({
     knownTenantIds,
     analyticsDateRange,
     analyticsParentId,
+    dataNeeds,
     defaultAverageMembersPerHousehold,
     defaultWaterNormLitersPerPersonPerDay,
     hasCentralLandingFilters,

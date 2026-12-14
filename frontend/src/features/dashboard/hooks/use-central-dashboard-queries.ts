@@ -19,6 +19,7 @@ import { useTenantBoundaryGeoJsonQuery } from '../services/query/use-tenant-boun
 import { useWaterQuantityPeriodicQuery } from '../services/query/use-water-quantity-periodic-query'
 import { useWaterQuantityRegionWiseQuery } from '../services/query/use-water-quantity-region-wise-query'
 import type { SchemePerformanceSortBy, StateUtOption } from '../types'
+import type { DashboardDataNeed } from '../types/dashboard-layout'
 import {
   type OutageTimeScaleTab,
   type PerformanceTimeScaleTab,
@@ -43,6 +44,11 @@ type UseCentralDashboardQueriesParams = {
   knownTenantIds: Set<number>
   analyticsDateRange: AnalyticsDateRange
   analyticsParentId: number
+  /**
+   * The data the layout's widgets read. A tenant query starts only when a widget needs its data, so
+   * none starts while the layout resolves (no needs). The national page's queries don't depend on it.
+   */
+  dataNeeds: ReadonlySet<DashboardDataNeed>
   defaultAverageMembersPerHousehold: number
   defaultWaterNormLitersPerPersonPerDay: number
   hasCentralLandingFilters: boolean
@@ -85,6 +91,7 @@ export function useCentralDashboardQueries({
   knownTenantIds,
   analyticsDateRange,
   analyticsParentId,
+  dataNeeds,
   defaultAverageMembersPerHousehold,
   defaultWaterNormLitersPerPersonPerDay,
   hasCentralLandingFilters,
@@ -499,6 +506,27 @@ export function useCentralDashboardQueries({
           scope: 'current' as const,
         }
 
+  // A tenant query starts once it has its params and a widget of the layout reads its data.
+  const shouldFetch = (need: DashboardDataNeed, params: object | null) =>
+    params !== null && dataNeeds.has(need)
+  const isAverageWaterSupplyEnabled = shouldFetch('averageWaterSupply', analyticsParams)
+  const isAverageRegularityEnabled = shouldFetch('averageRegularity', regularityAnalyticsParams)
+  const isWaterQuantityRegionWiseEnabled = shouldFetch(
+    'waterQuantityRegionWise',
+    quantityRegionWiseAnalyticsParams
+  )
+  const isReadingSubmissionRateEnabled = shouldFetch(
+    'readingSubmissionRate',
+    readingSubmissionRateAnalyticsParams
+  )
+  const isSchemePerformanceEnabled = shouldFetch(
+    'schemePerformance',
+    schemePerformanceAnalyticsParams
+  )
+  const isSubmissionStatusEnabled = shouldFetch('submissionStatus', submissionStatusAnalyticsParams)
+  const isOutageReasonsEnabled = shouldFetch('outageReasons', outageReasonsAnalyticsParams)
+  const isOutageTrendEnabled = shouldFetch('outageTrend', outageReasonsPeriodicAnalyticsParams)
+
   // Phased rollout: the child-region metrics below keep only onboarded children. The leaf
   // has no children to ask about.
   const {
@@ -518,7 +546,7 @@ export function useCentralDashboardQueries({
     error: averageWaterSupplyError,
   } = useAverageWaterSupplyPerRegionQuery({
     params: analyticsParams,
-    enabled: Boolean(analyticsParams),
+    enabled: isAverageWaterSupplyEnabled,
   })
   const {
     data: tenantBoundaryData,
@@ -526,7 +554,7 @@ export function useCentralDashboardQueries({
     isFetching: isTenantBoundariesFetching = false,
   } = useTenantBoundariesQuery({
     params: tenantBoundaryAnalyticsParams,
-    enabled: Boolean(tenantBoundaryAnalyticsParams),
+    enabled: shouldFetch('tenantBoundaries', tenantBoundaryAnalyticsParams),
   })
   const {
     data: tenantBoundaryGeoJsonData,
@@ -534,7 +562,9 @@ export function useCentralDashboardQueries({
     isFetching: isTenantBoundaryGeoJsonFetching = false,
   } = useTenantBoundaryGeoJsonQuery({
     params: tenantBoundaryGeoJsonParams,
-    enabled: shouldFetchTenantBoundaryGeoJson && Boolean(tenantBoundaryGeoJsonParams),
+    enabled:
+      shouldFetchTenantBoundaryGeoJson &&
+      shouldFetch('tenantBoundaryGeoJson', tenantBoundaryGeoJsonParams),
   })
   const {
     data: nationalDashboardData,
@@ -576,7 +606,7 @@ export function useCentralDashboardQueries({
     isAwaitingParams: isWaterQuantityPeriodicAwaitingParams,
   } = useWaterQuantityPeriodicQuery({
     params: quantityTrendPeriodicAnalyticsParams,
-    enabled: Boolean(quantityTrendPeriodicAnalyticsParams),
+    enabled: shouldFetch('quantityTrend', quantityTrendPeriodicAnalyticsParams),
   })
   const {
     data: schemeRegularityPeriodicData,
@@ -585,15 +615,15 @@ export function useCentralDashboardQueries({
     error: schemeRegularityPeriodicError,
   } = useSchemeRegularityPeriodicQuery({
     params: regularityTrendPeriodicAnalyticsParams,
-    enabled: Boolean(regularityTrendPeriodicAnalyticsParams),
+    enabled: shouldFetch('regularityTrend', regularityTrendPeriodicAnalyticsParams),
   })
   const { data: kpiWaterQuantityPeriodicData } = useWaterQuantityPeriodicQuery({
     params: quantityKpiPeriodicAnalyticsParams,
-    enabled: Boolean(quantityKpiPeriodicAnalyticsParams),
+    enabled: shouldFetch('leafKpiPeriodic', quantityKpiPeriodicAnalyticsParams),
   })
   const { data: kpiSchemeRegularityPeriodicData } = useSchemeRegularityPeriodicQuery({
     params: regularityKpiPeriodicAnalyticsParams,
-    enabled: Boolean(regularityKpiPeriodicAnalyticsParams),
+    enabled: shouldFetch('leafKpiPeriodic', regularityKpiPeriodicAnalyticsParams),
   })
   const {
     data: outageReasonsPeriodicData,
@@ -601,7 +631,7 @@ export function useCentralDashboardQueries({
     isFetching: isOutageReasonsPeriodicFetching = false,
   } = useOutageReasonsPeriodicQuery({
     params: outageReasonsPeriodicAnalyticsParams,
-    enabled: Boolean(outageReasonsPeriodicAnalyticsParams),
+    enabled: isOutageTrendEnabled,
   })
   const { data: previousNationalDashboardData } = useNationalDashboardQuery({
     params: previousNationalDashboardParams,
@@ -624,11 +654,11 @@ export function useCentralDashboardQueries({
   }
   const { data: currentWaterSupplyKpiData } = useAverageWaterSupplyPerRegionQuery({
     params: currentWaterSupplyAnalyticsParams,
-    enabled: Boolean(currentWaterSupplyAnalyticsParams),
+    enabled: shouldFetch('waterSupplyKpi', currentWaterSupplyAnalyticsParams),
   })
   const { data: rawPreviousWaterSupplyKpiData } = useAverageWaterSupplyPerRegionQuery({
     params: previousWaterSupplyAnalyticsParams,
-    enabled: Boolean(previousWaterSupplyAnalyticsParams),
+    enabled: shouldFetch('waterSupplyKpi', previousWaterSupplyAnalyticsParams),
   })
   const {
     data: rawAverageSchemeRegularityData,
@@ -638,7 +668,7 @@ export function useCentralDashboardQueries({
     error: averageSchemeRegularityError,
   } = useAverageSchemeRegularityQuery({
     params: regularityAnalyticsParams,
-    enabled: Boolean(regularityAnalyticsParams),
+    enabled: isAverageRegularityEnabled,
   })
   const {
     data: rawWaterQuantityRegionWiseData,
@@ -648,7 +678,7 @@ export function useCentralDashboardQueries({
     error: waterQuantityRegionWiseError,
   } = useWaterQuantityRegionWiseQuery({
     params: quantityRegionWiseAnalyticsParams,
-    enabled: Boolean(quantityRegionWiseAnalyticsParams),
+    enabled: isWaterQuantityRegionWiseEnabled,
   })
   const {
     data: rawReadingSubmissionRateData,
@@ -658,7 +688,7 @@ export function useCentralDashboardQueries({
     error: readingSubmissionRateError,
   } = useReadingSubmissionRateQuery({
     params: readingSubmissionRateAnalyticsParams,
-    enabled: Boolean(readingSubmissionRateAnalyticsParams),
+    enabled: isReadingSubmissionRateEnabled,
   })
   const {
     data: schemePerformanceData,
@@ -668,23 +698,23 @@ export function useCentralDashboardQueries({
     error: schemePerformanceError,
   } = useSchemePerformanceQuery({
     params: schemePerformanceAnalyticsParams,
-    enabled: Boolean(schemePerformanceAnalyticsParams),
+    enabled: isSchemePerformanceEnabled,
   })
   const { data: criticalSchemesData } = useCriticalSchemesQuery({
     params: criticalSchemesAnalyticsParams,
-    enabled: Boolean(criticalSchemesAnalyticsParams),
+    enabled: shouldFetch('criticalSchemes', criticalSchemesAnalyticsParams),
   })
   const { data: continuousSchemesData } = useContinuousSchemesQuery({
     params: continuousSchemesAnalyticsParams,
-    enabled: Boolean(continuousSchemesAnalyticsParams),
+    enabled: shouldFetch('continuousSchemes', continuousSchemesAnalyticsParams),
   })
   const { data: previousCriticalSchemesData } = useCriticalSchemesQuery({
     params: previousCriticalSchemesAnalyticsParams,
-    enabled: Boolean(previousCriticalSchemesAnalyticsParams),
+    enabled: shouldFetch('criticalSchemes', previousCriticalSchemesAnalyticsParams),
   })
   const { data: previousContinuousSchemesData } = useContinuousSchemesQuery({
     params: previousContinuousSchemesAnalyticsParams,
-    enabled: Boolean(previousContinuousSchemesAnalyticsParams),
+    enabled: shouldFetch('continuousSchemes', previousContinuousSchemesAnalyticsParams),
   })
   const totalSchemePages = Math.ceil(
     (schemePerformanceData?.totalCount ?? 0) / SCHEME_PERFORMANCE_PAGE_SIZE
@@ -697,7 +727,7 @@ export function useCentralDashboardQueries({
     error: submissionStatusError,
   } = useSubmissionStatusQuery({
     params: submissionStatusAnalyticsParams,
-    enabled: Boolean(submissionStatusAnalyticsParams),
+    enabled: isSubmissionStatusEnabled,
   })
   const {
     data: rawOutageReasonsData,
@@ -707,15 +737,15 @@ export function useCentralDashboardQueries({
     error: outageReasonsError,
   } = useOutageReasonsQuery({
     params: outageReasonsAnalyticsParams,
-    enabled: Boolean(outageReasonsAnalyticsParams),
+    enabled: isOutageReasonsEnabled,
   })
   const { data: currentRegularityKpiData } = useAverageSchemeRegularityQuery({
     params: currentRegularityAnalyticsParams,
-    enabled: Boolean(currentRegularityAnalyticsParams),
+    enabled: shouldFetch('regularityKpi', currentRegularityAnalyticsParams),
   })
   const { data: previousRegularityKpiData } = useAverageSchemeRegularityQuery({
     params: previousRegularityAnalyticsParams,
-    enabled: Boolean(previousRegularityAnalyticsParams),
+    enabled: shouldFetch('regularityKpi', previousRegularityAnalyticsParams),
   })
   const previousQuantityPeriodicAnalyticsParams =
     !isHierarchyLeafSelected || !selectedTenant?.tenantId || !hasValidAnalyticsParentId
@@ -767,11 +797,11 @@ export function useCentralDashboardQueries({
           }
   const { data: previousWaterQuantityPeriodicData } = useWaterQuantityPeriodicQuery({
     params: previousQuantityPeriodicAnalyticsParams,
-    enabled: Boolean(previousQuantityPeriodicAnalyticsParams),
+    enabled: shouldFetch('leafKpiPeriodic', previousQuantityPeriodicAnalyticsParams),
   })
   const { data: previousSchemeRegularityPeriodicData } = useSchemeRegularityPeriodicQuery({
     params: previousRegularityPeriodicAnalyticsParams,
-    enabled: Boolean(previousRegularityPeriodicAnalyticsParams),
+    enabled: shouldFetch('leafKpiPeriodic', previousRegularityPeriodicAnalyticsParams),
   })
   const previousQuantityTrendPeriodicAnalyticsParams =
     !isHierarchyLeafSelected || !selectedTenant?.tenantId || !hasValidAnalyticsParentId
@@ -799,7 +829,7 @@ export function useCentralDashboardQueries({
           }
   const { data: previousSchemeQuantityPeriodicData } = useSchemeRegularityPeriodicQuery({
     params: previousQuantityTrendPeriodicAnalyticsParams,
-    enabled: Boolean(previousQuantityTrendPeriodicAnalyticsParams),
+    enabled: shouldFetch('leafKpiPeriodic', previousQuantityTrendPeriodicAnalyticsParams),
   })
   const isCentralLandingView = !hasCentralLandingFilters
   const nationalQuantityTenantIds = Array.from(
@@ -839,42 +869,42 @@ export function useCentralDashboardQueries({
     (query) => query.isLoading || query.isFetching
   )
   const isAverageWaterSupplyPending = isChildMetricPending(
-    Boolean(analyticsParams),
+    isAverageWaterSupplyEnabled,
     isAverageWaterSupplyLoading,
     isAverageWaterSupplyFetching
   )
   const isAverageSchemeRegularityPending = isChildMetricPending(
-    Boolean(regularityAnalyticsParams),
+    isAverageRegularityEnabled,
     isAverageSchemeRegularityLoading,
     isAverageSchemeRegularityFetching
   )
   const isWaterQuantityRegionWisePending = isChildMetricPending(
-    Boolean(quantityRegionWiseAnalyticsParams),
+    isWaterQuantityRegionWiseEnabled,
     isWaterQuantityRegionWiseLoading,
     isWaterQuantityRegionWiseFetching
   )
   const isReadingSubmissionRatePending = isChildMetricPending(
-    Boolean(readingSubmissionRateAnalyticsParams),
+    isReadingSubmissionRateEnabled,
     isReadingSubmissionRateLoading,
     isReadingSubmissionRateFetching
   )
   const isSchemePerformancePending = isQueryPending(
-    Boolean(schemePerformanceAnalyticsParams),
+    isSchemePerformanceEnabled,
     isSchemePerformanceLoading,
     isSchemePerformanceFetching
   )
   const isSubmissionStatusPending = isQueryPending(
-    Boolean(submissionStatusAnalyticsParams),
+    isSubmissionStatusEnabled,
     isSubmissionStatusLoading,
     isSubmissionStatusFetching
   )
   const isOutageReasonsPending = isChildMetricPending(
-    Boolean(outageReasonsAnalyticsParams),
+    isOutageReasonsEnabled,
     isOutageReasonsLoading,
     isOutageReasonsFetching
   )
   const isOutageReasonsPeriodicPending = isQueryPending(
-    Boolean(outageReasonsPeriodicAnalyticsParams),
+    isOutageTrendEnabled,
     isOutageReasonsPeriodicLoading,
     isOutageReasonsPeriodicFetching
   )

@@ -35,6 +35,7 @@ import { useTenantBoundariesQuery } from '../services/query/use-tenant-boundarie
 import { useTenantBoundaryGeoJsonQuery } from '../services/query/use-tenant-boundary-geojson-query'
 import { normalizeDashboardLayout } from '../services/api/normalizers/dashboard-layout-normalizer'
 import { DEFAULT_LAYOUTS } from '../utils/dashboard-layout/default-layouts'
+import withOutageChartsLayout from '../utils/dashboard-layout/__fixtures__/with-outage-charts-layout.json'
 import { getPreviousPeriodRange } from '../utils/formulas'
 import { getCurrentIsoDate } from '../utils/central-dashboard-helpers'
 import { stateSlugToCode } from '@/shared/constants/states'
@@ -800,7 +801,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -863,7 +864,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -923,7 +924,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -991,7 +992,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
     expect(useSchemePerformanceQuery).toHaveBeenCalledWith({
       params: {
@@ -1077,7 +1078,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
     expect(useSchemePerformanceQuery).toHaveBeenCalledWith({
       params: {
@@ -3695,7 +3696,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -3766,7 +3767,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -3838,7 +3839,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -4107,7 +4108,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -5013,7 +5014,7 @@ describe('CentralDashboard', () => {
     ])
   })
 
-  it('enables outage reasons analytics for a selected village using the village LGD id', () => {
+  it('enables outage reasons analytics for a selected village using the village LGD id when its layout shows them', () => {
     ;(useDashboardData as jest.Mock).mockReturnValue({
       data: {
         ...mockDashboardData,
@@ -5021,6 +5022,11 @@ describe('CentralDashboard', () => {
       },
       isLoading: false,
       error: null,
+    })
+    ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+      data: { dashboardLayout: normalizeDashboardLayout(withOutageChartsLayout, 18) },
+      isLoading: false,
+      isFetching: false,
     })
     mockUseParams.mockReturnValue({ stateSlug: 'assam' })
     mockUseSearchParams.mockReturnValue([
@@ -7083,6 +7089,41 @@ describe('CentralDashboard', () => {
       })
     }
 
+    const showAssamStateWithParent = () => {
+      showAssamState()
+      ;(useLocationChildrenQuery as jest.Mock).mockReturnValue({
+        data: { data: [{ id: 1, lgdCode: 101, title: 'Assam' }] },
+      })
+    }
+
+    /** The selected tenant's analytics queries, each gated on the data its layout's widgets read. */
+    const TENANT_QUERY_HOOKS = {
+      useAverageSchemeRegularityQuery,
+      useAverageWaterSupplyPerRegionQuery,
+      useContinuousSchemesQuery,
+      useCriticalSchemesQuery,
+      useOutageReasonsPeriodicQuery,
+      useOutageReasonsQuery,
+      useReadingSubmissionRateQuery,
+      useSchemePerformanceQuery,
+      useSchemeRegularityPeriodicQuery,
+      useSubmissionStatusQuery,
+      useTenantBoundariesQuery,
+      useTenantBoundaryGeoJsonQuery,
+      useWaterQuantityPeriodicQuery,
+      useWaterQuantityRegionWiseQuery,
+    }
+
+    /** The tenant query hooks that were asked to start. */
+    const readStartedTenantQueries = () =>
+      Object.entries(TENANT_QUERY_HOOKS)
+        .filter(([, hook]) =>
+          (hook as jest.Mock).mock.calls.some(
+            ([options]) => (options as { enabled?: boolean }).enabled
+          )
+        )
+        .map(([name]) => name)
+
     /** The stubbed widgets in each row, left to right. */
     const readRowWidgets = () =>
       screen
@@ -7107,6 +7148,56 @@ describe('CentralDashboard', () => {
       expect(screen.getByText('Loading...')).toBeTruthy()
       expect(screen.queryAllByTestId('dashboard-row')).toHaveLength(0)
       expect(mockKPICard).not.toHaveBeenCalled()
+    })
+
+    it('starts no tenant analytics query while the tenant config loads', () => {
+      showAssamStateWithParent()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isLoading: true,
+        isFetching: true,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(readStartedTenantQueries()).toEqual([])
+    })
+
+    it("starts only the analytics queries of the tenant layout's widgets", () => {
+      showAssamStateWithParent()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: {
+          dashboardLayout: normalizeDashboardLayout(
+            {
+              version: 1,
+              levels: {
+                LGD_1: {
+                  rows: [
+                    {
+                      columns: 2,
+                      widgets: [
+                        { type: 'SUPPLY_OUTAGE_DISTRIBUTION' },
+                        { type: 'READING_SUBMISSION_STATUS' },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            18
+          ),
+        },
+        isLoading: false,
+        isFetching: false,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(readStartedTenantQueries()).toEqual([
+        'useOutageReasonsPeriodicQuery',
+        'useOutageReasonsQuery',
+        'useSubmissionStatusQuery',
+      ])
     })
 
     it('shows a spinner while the tenant list loads at a tenant URL', () => {
