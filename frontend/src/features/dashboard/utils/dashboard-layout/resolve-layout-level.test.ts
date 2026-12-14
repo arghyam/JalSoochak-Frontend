@@ -38,7 +38,7 @@ describe('resolveLayoutLevel', () => {
     ],
     ['level 4', TRAIL_TO_LEVEL_4, 'LGD_4', 'DEPARTMENT_4'],
     ['the leaf', { ...TRAIL_TO_LEVEL_4, isHierarchyLeafSelected: true }, 'LGD_5', 'DEPARTMENT_5'],
-    // DashboardBody checks each level against the deeper ones only.
+    // Each level is checked against the deeper ones only.
     ['level 3 without level 2', { isHierarchyThirdLevelSelected: true }, 'LGD_3', 'DEPARTMENT_3'],
     ['the leaf without a trail', { isHierarchyLeafSelected: true }, 'LGD_5', 'DEPARTMENT_5'],
   ])('maps %s to its level in each hierarchy', (_name, selection, lgdLevel, departmentLevel) => {

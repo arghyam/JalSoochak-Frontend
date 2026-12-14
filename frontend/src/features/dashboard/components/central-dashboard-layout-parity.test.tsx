@@ -13,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import type { ComponentProps } from 'react'
 import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '@/test/render-with-providers'
+import type { TenantPublicConfig } from '../services/api/dashboard-api'
+import { normalizeDashboardLayout } from '../services/api/normalizers/dashboard-layout-normalizer'
 import type { DashboardData, SchemePerformanceResponse, StateUtOption } from '../types'
+import withOutageChartsLayout from '../utils/dashboard-layout/__fixtures__/with-outage-charts-layout.json'
 import type { PerformanceChartCard } from './screens/performance-chart-card'
 import { CentralDashboard } from './central-dashboard'
 
@@ -21,6 +24,7 @@ type PerformanceChartCardProps = ComponentProps<typeof PerformanceChartCard>
 type MockRoute = { stateSlug?: string; search: string }
 
 const mockRoute: MockRoute = { search: '' }
+let mockTenantPublicConfig: Pick<TenantPublicConfig, 'dashboardLayout'> | undefined
 const mockPerformanceChartCard = jest.fn((_props: PerformanceChartCardProps) => undefined)
 const mockIdleQuery = () => ({
   data: undefined,
@@ -136,7 +140,10 @@ jest.mock('../services/query/use-scheme-performance-query', () => ({
 }))
 
 jest.mock('../services/query/use-tenant-public-config-query', () => ({
-  useTenantPublicConfigQuery: () => mockIdleQuery(),
+  useTenantPublicConfigQuery: ({ enabled }: { enabled?: boolean }) => ({
+    ...mockIdleQuery(),
+    data: enabled ? mockTenantPublicConfig : undefined,
+  }),
 }))
 
 jest.mock('../services/query/use-average-scheme-regularity-query', () => ({
@@ -301,10 +308,23 @@ const LEVELS: Record<OracleLevel, LevelSetup> = {
 
 const DEFAULT_APP_CONFIG = window.APP_CONFIG
 
-/** The single place that knows how the outage charts are switched on. */
-function showOutageCharts(_level: OracleLevel, isOn: boolean) {
+const WITH_OUTAGE_CHARTS = normalizeDashboardLayout(withOutageChartsLayout, 18)
+// The shared document stops at level 5, the deepest level a tenant has today; level 6 draws the
+// same leaf screen as level 5.
+const WITH_OUTAGE_CHARTS_TO_LEVEL_6 = WITH_OUTAGE_CHARTS && {
+  ...WITH_OUTAGE_CHARTS,
+  levels: { ...WITH_OUTAGE_CHARTS.levels, DEPARTMENT_6: WITH_OUTAGE_CHARTS.levels.DEPARTMENT_5 },
+}
+
+/**
+ * The single place that knows how the outage charts are switched on: a deployment flag on the
+ * national page, the tenant's layout (dev's `with-outage-charts-layout.json`) below it.
+ */
+function showOutageCharts(level: OracleLevel, isOn: boolean) {
   if (!DEFAULT_APP_CONFIG) throw new Error('src/test/setup.ts must set window.APP_CONFIG')
-  window.APP_CONFIG = { ...DEFAULT_APP_CONFIG, SHOW_SUPPLY_OUTAGE_CHARTS: isOn }
+  window.APP_CONFIG = { ...DEFAULT_APP_CONFIG, SHOW_NATIONAL_SUPPLY_OUTAGE_CHARTS: isOn }
+  mockTenantPublicConfig =
+    isOn && level !== 'NATIONAL' ? { dashboardLayout: WITH_OUTAGE_CHARTS_TO_LEVEL_6 } : undefined
 }
 
 const MAP_MARKER = '[map]'

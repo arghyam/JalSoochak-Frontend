@@ -14,7 +14,7 @@ export type LayoutLevelSelection = {
 
 type HierarchyLevelNumber = 1 | 2 | 3 | 4 | 5 | 6
 
-/** The deepest selected level wins, as in `DashboardBody`. */
+/** The deepest selected level wins, whether or not the levels above it are selected. */
 function selectedLevelNumber(selection: LayoutLevelSelection): HierarchyLevelNumber {
   if (selection.isHierarchyLeafSelected) {
     return selection.hierarchyType === 'DEPARTMENT' && selection.isDepartmentVillageSelected ? 6 : 5
@@ -26,10 +26,10 @@ function selectedLevelNumber(selection: LayoutLevelSelection): HierarchyLevelNum
 }
 
 /**
- * The level whose layout the dashboard draws, from the same selection flags `DashboardBody` picks its
- * screen with: anything below the landing view without a deeper selection is the state. Deliberately
- * not `utils/dashboard-level.ts`, which reads the URL for analytics and can disagree with the
- * trail-trimmed selection.
+ * The level whose layout the dashboard draws, from the trail-trimmed selection flags of
+ * `useCentralDashboardFilters`: anything below the landing view without a deeper selection is the
+ * state. Deliberately not `utils/dashboard-level.ts`, which reads the URL for analytics and can
+ * disagree with the trail-trimmed selection.
  */
 export function resolveLayoutLevel(selection: LayoutLevelSelection): DashboardLevelKey {
   if (selection.isCentralLandingView) return 'NATIONAL'

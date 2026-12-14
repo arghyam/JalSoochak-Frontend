@@ -21,14 +21,12 @@ interface DashboardKpiGridProps {
 export function DashboardKpiGrid({ metrics, showIcons }: DashboardKpiGridProps) {
   return (
     <Grid
-      data-testid="dashboard-row"
       templateColumns={{
         base: '1fr',
         sm: 'repeat(2, minmax(0, 1fr))',
         lg: metrics.length > 0 ? `repeat(${metrics.length}, minmax(0, 1fr))` : '1fr',
       }}
       gap={4}
-      mb={6}
     >
       {metrics.map((metric) => (
         <KPICard

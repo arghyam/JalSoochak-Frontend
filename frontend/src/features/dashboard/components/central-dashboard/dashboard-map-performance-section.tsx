@@ -172,13 +172,11 @@ export function DashboardMapPerformanceSection({
     <>
       {!activeLeafSelection ? (
         <Grid
-          data-testid="dashboard-row"
           templateColumns={{
             base: '1fr',
             lg: shouldShowMapAlongsidePerformance ? 'repeat(2, minmax(0, 1fr))' : '1fr',
           }}
           gap={6}
-          mb={6}
         >
           {shouldShowMapAlongsidePerformance ? (
             <DashboardMapCard height={{ base: '420px', sm: '520px', lg: '710px' }} {...mapProps} />

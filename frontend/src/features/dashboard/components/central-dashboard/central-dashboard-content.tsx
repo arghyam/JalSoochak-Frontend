@@ -1,29 +1,31 @@
 import type { ComponentProps } from 'react'
-import { Box } from '@chakra-ui/react'
-import { DashboardBody } from '../screens/dashboard-body'
+import { Box, Flex } from '@chakra-ui/react'
+import { LoadingSpinner } from '@/shared/components/common'
 import { DashboardFilters } from '../filters/dashboard-filters'
-import { DashboardKpiGrid } from './dashboard-kpi-grid'
-import { DashboardMapPerformanceSection } from './dashboard-map-performance-section'
+import { DashboardLayoutRenderer } from '../layout/dashboard-layout-renderer'
 
 type CentralDashboardContentProps = {
-  bodyProps: ComponentProps<typeof DashboardBody>
   filterProps: ComponentProps<typeof DashboardFilters>
-  kpiGridProps: ComponentProps<typeof DashboardKpiGrid>
-  mapPerformanceProps: ComponentProps<typeof DashboardMapPerformanceSection>
+  /** The level's layout isn't known yet: its widgets wait, so a configured layout never flashes. */
+  isLayoutResolving: boolean
+  layoutProps: ComponentProps<typeof DashboardLayoutRenderer>
 }
 
 export function CentralDashboardContent({
-  bodyProps,
   filterProps,
-  kpiGridProps,
-  mapPerformanceProps,
+  isLayoutResolving,
+  layoutProps,
 }: CentralDashboardContentProps) {
   return (
     <Box>
       <DashboardFilters {...filterProps} />
-      <DashboardKpiGrid {...kpiGridProps} />
-      <DashboardMapPerformanceSection {...mapPerformanceProps} />
-      <DashboardBody {...bodyProps} />
+      {isLayoutResolving ? (
+        <Flex align="center" justify="center" minH="320px">
+          <LoadingSpinner />
+        </Flex>
+      ) : (
+        <DashboardLayoutRenderer {...layoutProps} />
+      )}
     </Box>
   )
 }

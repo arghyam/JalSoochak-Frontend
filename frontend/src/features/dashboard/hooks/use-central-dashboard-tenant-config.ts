@@ -156,6 +156,7 @@ export function useCentralDashboardTenantConfig({
     criticalSchemeStatusAfterDays,
     defaultAverageMembersPerHousehold,
     defaultWaterNormLitersPerPersonPerDay,
+    hasResolvedTenantPublicConfig,
     litersPerPersonPerDay,
     screenDateFormat,
     selectedTenant,
