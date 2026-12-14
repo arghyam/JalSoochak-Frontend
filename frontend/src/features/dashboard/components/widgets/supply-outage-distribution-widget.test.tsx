@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithProviders } from '@/test/render-with-providers'
-import type { DashboardLevelKey } from '../../types/dashboard-layout'
+import type { ChartViewOptions, DashboardLevelKey } from '../../types/dashboard-layout'
 import type { DashboardWidgetData, SupplyOutageWidgetData } from './dashboard-widget-props'
 import { buildWidgetData, OUTAGE_REASONS } from './__fixtures__/widget-data'
 import { SupplyOutageDistributionWidget } from './supply-outage-distribution-widget'
@@ -58,8 +58,12 @@ const VIEW_BY = 'District supply outage distribution view by'
 
 const renderWidget = (
   data: DashboardWidgetData = buildWidgetData(),
-  level: DashboardLevelKey = 'LGD_2'
-) => renderWithProviders(<SupplyOutageDistributionWidget level={level} options={{}} data={data} />)
+  level: DashboardLevelKey = 'LGD_2',
+  options: ChartViewOptions = {}
+) =>
+  renderWithProviders(
+    <SupplyOutageDistributionWidget level={level} options={options} data={data} />
+  )
 
 const selectViewBy = (value: 'geography' | 'time') =>
   fireEvent.change(screen.getByLabelText(VIEW_BY), { target: { value } })
@@ -181,5 +185,62 @@ describe('SupplyOutageDistributionWidget', () => {
     renderWidget(buildWidgetData(), level)
 
     expect(screen.getByLabelText(ariaLabel)).toBeTruthy()
+  })
+
+  describe('layout options', () => {
+    const OPEN_OVER_TIME: ChartViewOptions = { defaultViewBy: 'TIME', defaultTimeScale: 'MONTH' }
+
+    it('opens over time at its default scale', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget(withSupplyOutage({ onTimeScaleChange }), 'LGD_2', OPEN_OVER_TIME)
+
+      expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).value).toBe('time')
+      expect(screen.getByLabelText('Outage time scale')).toBeTruthy()
+      expect(onTimeScaleChange).toHaveBeenCalledWith('month')
+    })
+
+    it('keeps the current scale on a switch to time when no default scale is set', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget(withSupplyOutage({ onTimeScaleChange }))
+
+      selectViewBy('time')
+
+      expect(screen.getByLabelText('Outage time scale')).toBeTruthy()
+      expect(onTimeScaleChange).not.toHaveBeenCalled()
+    })
+
+    it('switches to time at its default scale', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget(withSupplyOutage({ onTimeScaleChange }), 'LGD_2', {
+        defaultTimeScale: 'QUARTER',
+      })
+
+      selectViewBy('time')
+
+      expect(onTimeScaleChange).toHaveBeenCalledWith('quarter')
+    })
+
+    it('opens by child region for a one-day range, then over time once the range widens', () => {
+      const onTimeScaleChange = jest.fn()
+      const { rerender } = renderWidget(
+        withSupplyOutage({ isTimeViewEnabled: false, onTimeScaleChange }),
+        'LGD_2',
+        OPEN_OVER_TIME
+      )
+
+      expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).value).toBe('geography')
+      expect(onTimeScaleChange).not.toHaveBeenCalled()
+
+      rerender(
+        <SupplyOutageDistributionWidget
+          level="LGD_2"
+          options={OPEN_OVER_TIME}
+          data={withSupplyOutage({ onTimeScaleChange })}
+        />
+      )
+
+      expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).value).toBe('time')
+      expect(onTimeScaleChange).toHaveBeenCalledWith('month')
+    })
   })
 })

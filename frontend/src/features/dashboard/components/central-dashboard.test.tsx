@@ -7200,6 +7200,41 @@ describe('CentralDashboard', () => {
       ])
     })
 
+    it('draws only the KPI tiles the tenant layout chooses, in its order', () => {
+      showAssamState()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: {
+          dashboardLayout: normalizeDashboardLayout(
+            {
+              version: 1,
+              levels: {
+                LGD_1: {
+                  rows: [
+                    {
+                      columns: 1,
+                      widgets: [
+                        { type: 'KPI_SUMMARY', options: { kpis: ['REGULARITY', 'QUANTITY_LPCD'] } },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            18
+          ),
+        },
+        isLoading: false,
+        isFetching: false,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(screen.getAllByTestId('kpi-card')).toHaveLength(2)
+      expect(
+        mockKPICard.mock.calls.slice(-2).map((call) => (call[0] as { title: string }).title)
+      ).toEqual(['Regularity', 'Quantity in LPCD'])
+    })
+
     it('shows a spinner while the tenant list loads at a tenant URL', () => {
       showAssamState()
       ;(useLocationSearchQuery as jest.Mock).mockReturnValue({ data: undefined, isLoading: true })

@@ -10,6 +10,7 @@ import type {
   WaterSupplyOutageData,
 } from '../../types'
 import type {
+  DashboardKpi,
   DashboardLevelKey,
   DashboardWidgetOptionsByType,
   DashboardWidgetType,
@@ -21,6 +22,18 @@ import type {
 import type { MonthlyTrendPoint } from '../charts/monthly-trend-chart'
 import type { DashboardKpiGrid } from '../central-dashboard/dashboard-kpi-grid'
 import type { DashboardMapPerformanceSection } from '../central-dashboard/dashboard-map-performance-section'
+
+type DashboardKpiGridProps = ComponentProps<typeof DashboardKpiGrid>
+
+/** A KPI tile, named by the KPI it shows so the `kpis` option can pick and order it. */
+export type KpiSummaryMetric = DashboardKpiGridProps['metrics'][number] & {
+  readonly id: DashboardKpi
+}
+
+export type KpiSummaryWidgetData = Omit<DashboardKpiGridProps, 'metrics'> & {
+  /** Every tile the level can show, in the default order. */
+  readonly metrics: readonly KpiSummaryMetric[]
+}
 
 /** A query's result as a widget draws it. */
 export type WidgetQueryState<TData> = {
@@ -111,7 +124,7 @@ export type DashboardWidgetData = {
   readonly childEntityLabel: string
   /** The date format of chart axes and tooltips. */
   readonly chartDateFormat?: string
-  readonly kpiSummary: ComponentProps<typeof DashboardKpiGrid>
+  readonly kpiSummary: KpiSummaryWidgetData
   readonly mapPerformance: ComponentProps<typeof DashboardMapPerformanceSection>
   readonly regularity: PerformanceWidgetData
   readonly quantity: QuantityWidgetData

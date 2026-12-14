@@ -1,11 +1,11 @@
 import type { ComponentProps } from 'react'
 import type { DashboardFilters } from '../components/filters/dashboard-filters'
-import type { DashboardKpiGrid } from '../components/central-dashboard/dashboard-kpi-grid'
 import type { DashboardMapPerformanceSection } from '../components/central-dashboard/dashboard-map-performance-section'
 import type { DashboardLayoutRenderer } from '../components/layout/dashboard-layout-renderer'
 import type { MonthlyTrendPoint } from '../components/charts/monthly-trend-chart'
 import type {
   DashboardWidgetData,
+  KpiSummaryWidgetData,
   SchemeSortDirection,
 } from '../components/widgets/dashboard-widget-props'
 import type {
@@ -24,7 +24,6 @@ import type {
 } from '../utils/central-dashboard-helpers'
 
 type DashboardFiltersProps = ComponentProps<typeof DashboardFilters>
-type DashboardKpiGridProps = ComponentProps<typeof DashboardKpiGrid>
 type DashboardMapPerformanceSectionProps = ComponentProps<typeof DashboardMapPerformanceSection>
 type DashboardLayoutRendererProps = ComponentProps<typeof DashboardLayoutRenderer>
 
@@ -119,7 +118,7 @@ type BuildCentralDashboardRenderPropsParams = DashboardFiltersProps & {
   tenantCode?: string
   totalSchemePages: number
   villagePumpOperatorDetails: VillagePumpOperatorDetails
-  visibleCoreMetrics: DashboardKpiGridProps['metrics']
+  visibleCoreMetrics: KpiSummaryWidgetData['metrics']
   waterSupplyOutageDistributionData: WaterSupplyOutageData[]
   waterSupplyOutagesData: WaterSupplyOutageData[]
 }

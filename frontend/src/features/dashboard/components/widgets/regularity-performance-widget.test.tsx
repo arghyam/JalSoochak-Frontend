@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithProviders } from '@/test/render-with-providers'
-import type { DashboardLevelKey } from '../../types/dashboard-layout'
+import type { ChartViewOptions, DashboardLevelKey } from '../../types/dashboard-layout'
 import type { DashboardWidgetData, PerformanceWidgetData } from './dashboard-widget-props'
 import { buildWidgetData, CHILD_REGION } from './__fixtures__/widget-data'
 import { RegularityPerformanceWidget } from './regularity-performance-widget'
@@ -46,8 +46,17 @@ const withRegularity = (regularity: Partial<PerformanceWidgetData>): DashboardWi
   return { ...data, regularity: { ...data.regularity, ...regularity } }
 }
 
-const renderWidget = (level: DashboardLevelKey, data: DashboardWidgetData = buildWidgetData()) =>
-  renderWithProviders(<RegularityPerformanceWidget level={level} options={{}} data={data} />)
+const renderWidget = (
+  level: DashboardLevelKey,
+  data: DashboardWidgetData = buildWidgetData(),
+  options: ChartViewOptions = {}
+) =>
+  renderWithProviders(<RegularityPerformanceWidget level={level} options={options} data={data} />)
+
+const VIEW_BY = 'District regularity performance view by'
+
+const selectViewBy = (value: 'geography' | 'time') =>
+  fireEvent.change(screen.getByLabelText(VIEW_BY), { target: { value } })
 
 const ERROR_MESSAGE = 'Failed to load data. Please reload the page.'
 
@@ -154,5 +163,96 @@ describe('RegularityPerformanceWidget', () => {
       />
     )
     expect(screen.getByText(ERROR_MESSAGE)).toBeTruthy()
+  })
+
+  describe('layout options', () => {
+    it('opens over time at its default scale', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget('LGD_2', withRegularity({ onTimeScaleChange }), {
+        defaultViewBy: 'TIME',
+        defaultTimeScale: 'MONTH',
+      })
+
+      expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).value).toBe('time')
+      expect(mockMonthlyTrendChart).toHaveBeenCalled()
+      expect(mockMetricPerformanceChart).not.toHaveBeenCalled()
+      expect(onTimeScaleChange).toHaveBeenCalledWith('month')
+    })
+
+    it('opens over time at the current scale when no default scale is set', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget('LGD_2', withRegularity({ onTimeScaleChange }), { defaultViewBy: 'TIME' })
+
+      expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).value).toBe('time')
+      expect(onTimeScaleChange).not.toHaveBeenCalled()
+    })
+
+    it('opens by child region without changing the scale', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget('LGD_2', withRegularity({ onTimeScaleChange }), {
+        defaultViewBy: 'GEOGRAPHY',
+        defaultTimeScale: 'YEAR',
+      })
+
+      expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).value).toBe('geography')
+      expect(onTimeScaleChange).not.toHaveBeenCalled()
+    })
+
+    it('switches to time at its default scale instead of the day scale', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget('LGD_2', withRegularity({ onTimeScaleChange }), { defaultTimeScale: 'WEEK' })
+
+      selectViewBy('time')
+
+      expect(onTimeScaleChange).toHaveBeenCalledWith('week')
+      expect(onTimeScaleChange).not.toHaveBeenCalledWith('day')
+    })
+
+    it('takes its default scale again when it switches back to time', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget('LGD_2', withRegularity({ onTimeScaleChange }), {
+        defaultViewBy: 'TIME',
+        defaultTimeScale: 'QUARTER',
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Week' }))
+      selectViewBy('geography')
+      selectViewBy('time')
+
+      expect(onTimeScaleChange).toHaveBeenLastCalledWith('quarter')
+    })
+
+    it('keeps a scale the user picks in the time view', () => {
+      const onTimeScaleChange = jest.fn()
+      const options: ChartViewOptions = { defaultViewBy: 'TIME', defaultTimeScale: 'MONTH' }
+      const { rerender } = renderWidget('LGD_2', withRegularity({ onTimeScaleChange }), options)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Week' }))
+      const nextOnTimeScaleChange = jest.fn()
+      rerender(
+        <RegularityPerformanceWidget
+          level="LGD_2"
+          options={options}
+          data={withRegularity({ timeScale: 'week', onTimeScaleChange: nextOnTimeScaleChange })}
+        />
+      )
+
+      expect(onTimeScaleChange).toHaveBeenLastCalledWith('week')
+      expect(nextOnTimeScaleChange).not.toHaveBeenCalled()
+    })
+
+    it('takes its default scale on opening at a leaf', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget('LGD_5', withRegularity({ onTimeScaleChange }), { defaultTimeScale: 'YEAR' })
+
+      expect(onTimeScaleChange).toHaveBeenCalledWith('year')
+    })
+
+    it('keeps the current scale on opening at a leaf when no default scale is set', () => {
+      const onTimeScaleChange = jest.fn()
+      renderWidget('LGD_5', withRegularity({ onTimeScaleChange }))
+
+      expect(onTimeScaleChange).not.toHaveBeenCalled()
+    })
   })
 })

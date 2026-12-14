@@ -57,8 +57,8 @@ export const buildWidgetData = (): DashboardWidgetData => ({
   chartDateFormat: 'DD/MM/YYYY',
   kpiSummary: {
     metrics: [
-      { label: 'Regularity', value: '82%' },
-      { label: 'Critical Schemes', value: '3' },
+      { id: 'REGULARITY', label: 'Regularity', value: '82%' },
+      { id: 'CRITICAL_SCHEMES', label: 'Critical Schemes', value: '3' },
     ],
     showIcons: false,
   },

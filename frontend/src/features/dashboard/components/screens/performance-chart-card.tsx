@@ -218,12 +218,7 @@ export function PerformanceChartCard({
             <ViewBySelect
               ariaLabel={viewByAriaLabel}
               value={viewBy}
-              onChange={(value) => {
-                if (value === 'time' && onTimeScaleTabChange) {
-                  onTimeScaleTabChange('day')
-                }
-                onViewByChange(value)
-              }}
+              onChange={onViewByChange}
               color={selectColor}
               borderColor={selectBorderColor}
               disabled={isSelectDisabled}

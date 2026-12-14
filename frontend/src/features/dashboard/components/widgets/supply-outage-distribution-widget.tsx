@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Box, Flex, Text } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -16,6 +16,7 @@ import {
 } from '../screens/outage-time-scale-toggle'
 import { useOutageDistributionState } from '../screens/use-outage-distribution-state'
 import type { DashboardWidgetProps, SupplyOutageWidgetData } from './dashboard-widget-props'
+import { useChartViewBy } from './use-chart-view-by'
 import { WidgetCard } from './widget-card'
 import { getViewByAriaLabel, getWidgetErrorMessage } from './widget-labels'
 
@@ -84,14 +85,20 @@ function SupplyOutageDistributionContent({
 /** Outage reasons by child region, or outage days over time (not for a one-day range). */
 export function SupplyOutageDistributionWidget({
   level,
+  options,
   data,
 }: DashboardWidgetProps<'SUPPLY_OUTAGE_DISTRIBUTION'>) {
   const { t } = useTranslation('dashboard')
   const glossary = useMemo(() => buildDashboardGlossary(t), [t])
   const { supplyOutage } = data
   const { reasons, distribution, isTimeViewEnabled, timeScale, onTimeScaleChange } = supplyOutage
-  const [selectedViewBy, setSelectedViewBy] = useState<ViewByValue>('geography')
-  const viewBy = isTimeViewEnabled ? selectedViewBy : 'geography'
+  // Entering the time view keeps the current scale unless the layout sets one.
+  const { viewBy, setViewBy } = useChartViewBy({
+    level,
+    options,
+    isTimeViewEnabled,
+    onTimeScaleChange,
+  })
   const {
     hasOutageReasonsData,
     hasGeographyData,
@@ -103,10 +110,6 @@ export function SupplyOutageDistributionWidget({
     waterSupplyOutageDistributionData: distribution.byRegion,
     outageDistributionTimeTrendData: distribution.overTime,
   })
-  const handleViewByChange = (value: ViewByValue) => {
-    if (value === 'time' && !isTimeViewEnabled) return
-    setSelectedViewBy(value)
-  }
 
   return (
     <WidgetCard>
@@ -141,7 +144,7 @@ export function SupplyOutageDistributionWidget({
           <ViewBySelect
             ariaLabel={getViewByAriaLabel('supplyOutageDistribution', level, t)}
             value={viewBy}
-            onChange={handleViewByChange}
+            onChange={setViewBy}
             disabled={isOutageDistributionSelectDisabled}
             isTimeOptionDisabled={!isTimeViewEnabled}
           />

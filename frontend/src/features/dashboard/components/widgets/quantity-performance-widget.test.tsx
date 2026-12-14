@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithProviders } from '@/test/render-with-providers'
-import type { DashboardLevelKey } from '../../types/dashboard-layout'
+import type { ChartViewOptions, DashboardLevelKey } from '../../types/dashboard-layout'
 import type { DashboardWidgetData, QuantityWidgetData } from './dashboard-widget-props'
 import { buildWidgetData, CHILD_REGION } from './__fixtures__/widget-data'
 import { QuantityPerformanceWidget } from './quantity-performance-widget'
@@ -46,8 +46,11 @@ const withQuantity = (quantity: Partial<QuantityWidgetData>): DashboardWidgetDat
   return { ...data, quantity: { ...data.quantity, ...quantity } }
 }
 
-const renderWidget = (level: DashboardLevelKey, data: DashboardWidgetData = buildWidgetData()) =>
-  renderWithProviders(<QuantityPerformanceWidget level={level} options={{}} data={data} />)
+const renderWidget = (
+  level: DashboardLevelKey,
+  data: DashboardWidgetData = buildWidgetData(),
+  options: ChartViewOptions = {}
+) => renderWithProviders(<QuantityPerformanceWidget level={level} options={options} data={data} />)
 
 const showTimeView = (ariaLabel: string) =>
   fireEvent.change(screen.getByLabelText(ariaLabel), { target: { value: 'time' } })
@@ -160,5 +163,28 @@ describe('QuantityPerformanceWidget', () => {
 
     expect(mockMonthlyTrendChart).not.toHaveBeenCalled()
     expect(screen.queryByText('No data available')).toBeNull()
+  })
+
+  it('opens over time at the default scale its layout sets', () => {
+    const onTimeScaleChange = jest.fn()
+    renderWidget('LGD_2', withQuantity({ onTimeScaleChange }), {
+      defaultViewBy: 'TIME',
+      defaultTimeScale: 'MONTH',
+    })
+
+    expect(
+      screen.getByLabelText<HTMLSelectElement>('District quantity performance view by').value
+    ).toBe('time')
+    expect(onTimeScaleChange).toHaveBeenCalledWith('month')
+  })
+
+  it('switches to time at the default scale its layout sets', () => {
+    const onTimeScaleChange = jest.fn()
+    renderWidget('LGD_2', withQuantity({ onTimeScaleChange }), { defaultTimeScale: 'YEAR' })
+
+    showTimeView('District quantity performance view by')
+
+    expect(onTimeScaleChange).toHaveBeenCalledWith('year')
+    expect(onTimeScaleChange).not.toHaveBeenCalledWith('day')
   })
 })

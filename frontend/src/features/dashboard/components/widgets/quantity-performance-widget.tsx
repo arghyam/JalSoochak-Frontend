@@ -3,18 +3,18 @@ import { useTranslation } from 'react-i18next'
 import { buildDashboardGlossary } from '../../utils/dashboard-glossary'
 import { PerformanceChartCard } from '../screens/performance-chart-card'
 import type { DashboardWidgetProps } from './dashboard-widget-props'
-import { usePerformanceViewBy } from './use-performance-view-by'
+import { useChartViewBy } from './use-chart-view-by'
 import { WIDGET_CARD_HEIGHT } from './widget-card'
 import { getViewByAriaLabel, getWidgetErrorMessage } from './widget-labels'
 
 /** Quantity against demand by child region, or quantity over time; over time only at a leaf. */
 export function QuantityPerformanceWidget({
   level,
+  options,
   data,
 }: DashboardWidgetProps<'QUANTITY_PERFORMANCE'>) {
   const { t } = useTranslation('dashboard')
   const glossary = useMemo(() => buildDashboardGlossary(t), [t])
-  const { isTimeOnly, viewBy, setViewBy } = usePerformanceViewBy(level)
   const {
     geography,
     timeTrend,
@@ -23,6 +23,12 @@ export function QuantityPerformanceWidget({
     timeScale,
     onTimeScaleChange,
   } = data.quantity
+  const { isTimeOnly, viewBy, setViewBy } = useChartViewBy({
+    level,
+    options,
+    fallbackTimeScale: 'day',
+    onTimeScaleChange,
+  })
 
   return (
     <PerformanceChartCard
