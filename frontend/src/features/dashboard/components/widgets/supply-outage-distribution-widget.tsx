@@ -66,6 +66,9 @@ function SupplyOutageDistributionContent({
       <ChartEmptyState minHeight="100%" />
     )
   }
+  if (distribution.isOverTimeError) {
+    return <ChartEmptyState minHeight="100%" message={getWidgetErrorMessage(t)} />
+  }
   return hasTimeTrendData ? (
     <MonthlyTrendChart
       data={distribution.overTime}
@@ -106,7 +109,6 @@ export function SupplyOutageDistributionWidget({
     isOutageDistributionSelectDisabled,
   } = useOutageDistributionState({
     waterSupplyOutagesData: reasons.data,
-    outageDistributionViewBy: viewBy,
     waterSupplyOutageDistributionData: distribution.byRegion,
     outageDistributionTimeTrendData: distribution.overTime,
   })

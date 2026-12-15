@@ -223,15 +223,10 @@ jest.mock('../hooks/use-central-dashboard-tenant-config', () => ({
           displayMapLgdLevels?: boolean[]
           dashboardLayout?: DashboardLayoutDocument | null
         } | null
-        isLoading?: boolean
-        isFetching?: boolean
+        isPending?: boolean
       }
-      const {
-        data: tenantPublicConfig,
-        isLoading = false,
-        isFetching = false,
-      } = tenantPublicConfigResult
-      const hasResolvedTenantPublicConfig = !selectedTenant?.tenantId || (!isLoading && !isFetching)
+      const { data: tenantPublicConfig, isPending = false } = tenantPublicConfigResult
+      const hasResolvedTenantPublicConfig = !selectedTenant?.tenantId || !isPending
       const shouldShowDepartmentMaps = tenantPublicConfig?.displayDepartmentMaps !== false
       const lgdMapLevelVisibility = tenantPublicConfig?.displayMapLgdLevels ?? [
         true,
@@ -7138,6 +7133,7 @@ describe('CentralDashboard', () => {
       showAssamState()
       ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
         data: undefined,
+        isPending: true,
         isLoading: true,
         isFetching: true,
       })
@@ -7154,6 +7150,7 @@ describe('CentralDashboard', () => {
       showAssamStateWithParent()
       ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
         data: undefined,
+        isPending: true,
         isLoading: true,
         isFetching: true,
       })

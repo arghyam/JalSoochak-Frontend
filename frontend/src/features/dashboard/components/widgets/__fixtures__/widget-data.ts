@@ -111,6 +111,7 @@ export const buildWidgetData = (): DashboardWidgetData => ({
       byRegion: [OUTAGE_REASONS],
       overTime: [{ period: '2026-03-01', value: 4 }],
       isLoading: false,
+      isOverTimeError: false,
     },
     isTimeViewEnabled: true,
     timeScale: 'day',

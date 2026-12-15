@@ -25,14 +25,17 @@ jest.mock('@/shared/components/common/view-by-select', () => ({
     value,
     onChange,
     ariaLabel,
+    disabled,
   }: {
     value: 'geography' | 'time'
     onChange: (value: 'geography' | 'time') => void
     ariaLabel: string
+    disabled?: boolean
   }) => (
     <select
       aria-label={ariaLabel}
       value={value}
+      disabled={disabled}
       onChange={(event) => onChange(event.target.value as 'geography' | 'time')}
     >
       <option value="geography">Geography</option>
@@ -75,6 +78,25 @@ describe('RegularityPerformanceWidget', () => {
       expect.objectContaining({ data: [CHILD_REGION], metric: 'regularity', entityLabel: 'Blocks' })
     )
     expect(mockMonthlyTrendChart).not.toHaveBeenCalled()
+  })
+
+  it('lets the user leave a failed time view for the child regions', () => {
+    renderWidget(
+      'LGD_2',
+      withRegularity({ timeTrend: { data: [], isLoading: false, isError: true } }),
+      { defaultViewBy: 'TIME' }
+    )
+    const select = screen.getByLabelText<HTMLSelectElement>(VIEW_BY)
+
+    expect(select.value).toBe('time')
+    expect(screen.getByText(ERROR_MESSAGE)).toBeTruthy()
+    expect(select.disabled).toBe(false)
+
+    selectViewBy('geography')
+
+    expect(mockMetricPerformanceChart).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: [CHILD_REGION] })
+    )
   })
 
   it('shows a spinner while the child regions load', () => {

@@ -629,6 +629,8 @@ export function useCentralDashboardQueries({
     data: outageReasonsPeriodicData,
     isLoading: isOutageReasonsPeriodicLoading = false,
     isFetching: isOutageReasonsPeriodicFetching = false,
+    isError: isOutageReasonsPeriodicErrorRaw = false,
+    error: outageReasonsPeriodicError,
   } = useOutageReasonsPeriodicQuery({
     params: outageReasonsPeriodicAnalyticsParams,
     enabled: isOutageTrendEnabled,
@@ -943,6 +945,10 @@ export function useCentralDashboardQueries({
     readingSubmissionRateError
   )
   const isOutageReasonsError = isQueryFailure(isOutageReasonsErrorRaw, outageReasonsError)
+  const isOutageTrendError = isQueryFailure(
+    isOutageReasonsPeriodicErrorRaw,
+    outageReasonsPeriodicError
+  )
   const isWaterQuantityPeriodicError = isQueryFailure(
     isWaterQuantityPeriodicErrorRaw,
     waterQuantityPeriodicError
@@ -1018,6 +1024,7 @@ export function useCentralDashboardQueries({
     isOutageDistributionWidgetLoading,
     isOutageReasonsWidgetError,
     isOutageReasonsWidgetLoading,
+    isOutageTrendError,
     isQuantityPerformanceError,
     isQuantityPerformanceLoading,
     isQuantityTimeTrendError,

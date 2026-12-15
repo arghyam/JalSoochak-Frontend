@@ -25,14 +25,17 @@ jest.mock('@/shared/components/common/view-by-select', () => ({
     value,
     onChange,
     ariaLabel,
+    disabled,
   }: {
     value: 'geography' | 'time'
     onChange: (value: 'geography' | 'time') => void
     ariaLabel: string
+    disabled?: boolean
   }) => (
     <select
       aria-label={ariaLabel}
       value={value}
+      disabled={disabled}
       onChange={(event) => onChange(event.target.value as 'geography' | 'time')}
     >
       <option value="geography">Geography</option>
@@ -176,6 +179,50 @@ describe('QuantityPerformanceWidget', () => {
       screen.getByLabelText<HTMLSelectElement>('District quantity performance view by').value
     ).toBe('time')
     expect(onTimeScaleChange).toHaveBeenCalledWith('month')
+  })
+
+  it('lets the user leave a failed time view for the child regions', () => {
+    renderWidget(
+      'LGD_2',
+      withQuantity({ timeTrend: { data: [], isLoading: false, isError: true } }),
+      { defaultViewBy: 'TIME' }
+    )
+    const select = screen.getByLabelText<HTMLSelectElement>('District quantity performance view by')
+
+    expect(select.value).toBe('time')
+    expect(screen.getByText('Failed to load data. Please reload the page.')).toBeTruthy()
+    expect(select.disabled).toBe(false)
+
+    fireEvent.change(select, { target: { value: 'geography' } })
+
+    expect(mockMetricPerformanceChart).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: [CHILD_REGION] })
+    )
+  })
+
+  it('lets the user leave empty child regions for the trend', () => {
+    renderWidget(
+      'LGD_2',
+      withQuantity({ geography: { data: [], isLoading: false, isError: false } })
+    )
+
+    expect(
+      screen.getByLabelText<HTMLSelectElement>('District quantity performance view by').disabled
+    ).toBe(false)
+  })
+
+  it('disables its view-by select when neither view has data', () => {
+    renderWidget(
+      'LGD_2',
+      withQuantity({
+        geography: { data: [], isLoading: false, isError: false },
+        timeTrend: { data: [], isLoading: false, isError: true },
+      })
+    )
+
+    expect(
+      screen.getByLabelText<HTMLSelectElement>('District quantity performance view by').disabled
+    ).toBe(true)
   })
 
   it('switches to time at the default scale its layout sets', () => {

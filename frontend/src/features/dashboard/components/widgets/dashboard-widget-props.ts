@@ -68,6 +68,8 @@ export type SupplyOutageWidgetData = {
     readonly overTime: MonthlyTrendPoint[]
     /** The reasons or the time-trend query is loading. */
     readonly isLoading: boolean
+    /** The time-trend query failed. Only the time view shows it; `byRegion` still draws. */
+    readonly isOverTimeError: boolean
   }
   /** False for a one-day range, which has no time view. */
   readonly isTimeViewEnabled: boolean

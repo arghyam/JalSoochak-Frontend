@@ -58,6 +58,7 @@ type BuildCentralDashboardRenderPropsParams = DashboardFiltersProps & {
   isOutageReasonsError: boolean
   isOutageReasonsLoading: boolean
   isOutageTimeViewEnabled: boolean
+  isOutageTrendError: boolean
   isOverallPerformanceError: boolean
   isOverallPerformanceLoading: boolean
   isQuantityPerformanceError: boolean
@@ -154,6 +155,7 @@ export function buildCentralDashboardRenderProps({
   isOutageReasonsError,
   isOutageReasonsLoading,
   isOutageTimeViewEnabled,
+  isOutageTrendError,
   isOverallPerformanceError,
   isOverallPerformanceLoading,
   isQuantityPerformanceError,
@@ -331,6 +333,7 @@ export function buildCentralDashboardRenderProps({
         byRegion: waterSupplyOutageDistributionData,
         overTime: resolvedDashboardData.supplyOutageTrend ?? [],
         isLoading: isOutageDistributionLoading,
+        isOverTimeError: isOutageTrendError,
       },
       isTimeViewEnabled: isOutageTimeViewEnabled,
       timeScale: outageDistributionTimeScaleTab,

@@ -72,14 +72,11 @@ export function useCentralDashboardTenantConfig({
     return undefined
   })()
 
-  const {
-    data: tenantPublicConfig,
-    isLoading: isTenantPublicConfigLoading,
-    isFetching: isTenantPublicConfigFetching,
-  } = useTenantPublicConfigQuery({
-    tenantId: selectedTenant?.tenantId,
-    enabled: Boolean(selectedTenant?.tenantId),
-  })
+  const { data: tenantPublicConfig, isPending: isTenantPublicConfigPending } =
+    useTenantPublicConfigQuery({
+      tenantId: selectedTenant?.tenantId,
+      enabled: Boolean(selectedTenant?.tenantId),
+    })
 
   const runtimeConfig = getRuntimeConfig()
   const defaultAverageMembersPerHousehold = resolvePositiveNumber(
@@ -107,8 +104,9 @@ export function useCentralDashboardTenantConfig({
   const tableDateFormat = normalizeDateFormat(
     tenantPublicConfig?.dateFormatTable?.dateFormat ?? DEFAULT_SCREEN_DATE_FORMAT
   )
-  const hasResolvedTenantPublicConfig =
-    !selectedTenant?.tenantId || (!isTenantPublicConfigLoading && !isTenantPublicConfigFetching)
+  // Settled, not idle: a background refetch keeps the layout, and a final error falls back to the
+  // built-in one.
+  const hasResolvedTenantPublicConfig = !selectedTenant?.tenantId || !isTenantPublicConfigPending
   const shouldShowDepartmentMaps = tenantPublicConfig?.displayDepartmentMaps !== false
   const lgdMapLevelVisibility = tenantPublicConfig?.displayMapLgdLevels ?? [
     true,

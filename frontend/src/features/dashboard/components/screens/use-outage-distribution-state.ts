@@ -3,18 +3,14 @@ import type { WaterSupplyOutageData } from '../../types'
 import type { MonthlyTrendPoint } from '../charts/monthly-trend-chart'
 import { hasRenderableSupplyOutageReasons } from '../../utils/supply-outage'
 
-export type OutageDistributionViewBy = 'geography' | 'time'
-
 type UseOutageDistributionStateParams = {
   waterSupplyOutagesData: WaterSupplyOutageData[]
-  outageDistributionViewBy: OutageDistributionViewBy
   waterSupplyOutageDistributionData: WaterSupplyOutageData[]
   outageDistributionTimeTrendData: MonthlyTrendPoint[]
 }
 
 export function useOutageDistributionState({
   waterSupplyOutagesData,
-  outageDistributionViewBy,
   waterSupplyOutageDistributionData,
   outageDistributionTimeTrendData,
 }: UseOutageDistributionStateParams) {
@@ -26,9 +22,9 @@ export function useOutageDistributionState({
   const hasGeographyData = waterSupplyOutageDistributionData.length > 0
   const hasTimeTrendData = outageDistributionTimeTrendData.length > 0
 
+  // Disabled only when neither view can draw, so an empty or failed view never traps the user.
   const isOutageDistributionSelectDisabled =
-    !hasOutageReasonsData ||
-    (outageDistributionViewBy === 'geography' ? !hasGeographyData : !hasTimeTrendData)
+    !hasOutageReasonsData || (!hasGeographyData && !hasTimeTrendData)
 
   return {
     hasOutageReasonsData,

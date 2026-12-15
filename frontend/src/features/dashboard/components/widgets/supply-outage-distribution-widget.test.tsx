@@ -149,6 +149,42 @@ describe('SupplyOutageDistributionWidget', () => {
     expect(mockMonthlyTrendChart).not.toHaveBeenCalled()
   })
 
+  it('shows the error message over time when the trend fails, keeping the child regions', () => {
+    renderWidget(
+      withSupplyOutage({ distribution: { ...DISTRIBUTION, overTime: [], isOverTimeError: true } }),
+      'LGD_2',
+      { defaultViewBy: 'TIME' }
+    )
+
+    expect(screen.getByText('Failed to load data. Please reload the page.')).toBeTruthy()
+    expect(mockMonthlyTrendChart).not.toHaveBeenCalled()
+    expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).disabled).toBe(false)
+
+    selectViewBy('geography')
+
+    expect(mockSupplyOutageDistributionChart).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: [OUTAGE_REASONS] })
+    )
+  })
+
+  it('lets the user leave empty child regions for the trend', () => {
+    renderWidget(withSupplyOutage({ distribution: { ...DISTRIBUTION, byRegion: [] } }))
+
+    expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).disabled).toBe(false)
+
+    selectViewBy('time')
+
+    expect(mockMonthlyTrendChart).toHaveBeenCalled()
+  })
+
+  it('disables its view-by select when neither view has data', () => {
+    renderWidget(
+      withSupplyOutage({ distribution: { ...DISTRIBUTION, byRegion: [], overTime: [] } })
+    )
+
+    expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).disabled).toBe(true)
+  })
+
   it('stays by child region for a one-day range, which has no time view', () => {
     renderWidget(withSupplyOutage({ isTimeViewEnabled: false }))
 
