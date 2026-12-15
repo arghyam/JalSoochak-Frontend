@@ -1,7 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { useState } from 'react'
 import type { ComponentProps } from 'react'
+import i18n from '@/app/i18n'
 import type { SearchableSelectOption } from '@/shared/components/common'
 import { renderWithProviders } from '@/test/render-with-providers'
 import { DashboardFilters } from './dashboard-filters'
@@ -1584,6 +1585,66 @@ describe('DashboardFilters', () => {
     expect(screen.queryByTestId('search-trail-closed')).toBeNull()
   })
 
+  describe('in Hindi', () => {
+    beforeEach(async () => {
+      await i18n.changeLanguage('hi')
+    })
+
+    afterEach(async () => {
+      cleanup()
+      await i18n.changeLanguage('en')
+    })
+
+    const twoOptions = (name: string): SearchableSelectOption[] => [
+      { value: `${name}-1`, label: `${name} 1` },
+      { value: `${name}-2`, label: `${name} 2` },
+    ]
+    const LEVELS: { level: string; selection: Partial<DashboardFiltersProps>; panel: string }[] = [
+      { level: 'state', selection: {}, panel: 'राज्य (1)' },
+      { level: 'district', selection: { selectedState: 'telangana' }, panel: 'जिले (2)' },
+      {
+        level: 'block',
+        selection: { selectedState: 'telangana', selectedDistrict: 'district-1' },
+        panel: 'ब्लॉक (2)',
+      },
+      {
+        level: 'gram panchayat',
+        selection: {
+          selectedState: 'telangana',
+          selectedDistrict: 'district-1',
+          selectedBlock: 'block-1',
+        },
+        panel: 'ग्राम पंचायतें (2)',
+      },
+      {
+        level: 'village',
+        selection: {
+          selectedState: 'telangana',
+          selectedDistrict: 'district-1',
+          selectedBlock: 'block-1',
+          selectedGramPanchayat: 'gram-panchayat-1',
+        },
+        panel: 'गांव (2)',
+      },
+    ]
+
+    it.each(LEVELS)(
+      'shows the translated $level plural as-is when the hierarchy has no title',
+      ({ selection, panel }) => {
+        renderDashboardFilters({
+          districtOptions: twoOptions('district'),
+          blockOptions: twoOptions('block'),
+          gramPanchayatOptions: twoOptions('gram-panchayat'),
+          villageOptions: twoOptions('village'),
+          ...selection,
+        })
+        fireEvent.focus(screen.getByRole('textbox'))
+
+        expect(screen.getByText(panel)).toBeTruthy()
+      }
+    )
+  })
+
   describe('the sixth level', () => {
     // The same tree serves both hierarchies: the root, then one location per level down to two
     // level-5 locations, the first of which has two level-6 children.
@@ -1773,6 +1834,32 @@ describe('DashboardFilters', () => {
         expect(screen.getByText(fallbackPanel)).toBeTruthy()
       }
     )
+
+    describe('in Hindi', () => {
+      beforeEach(async () => {
+        await i18n.changeLanguage('hi')
+      })
+
+      afterEach(async () => {
+        cleanup()
+        await i18n.changeLanguage('en')
+      })
+
+      it.each([
+        { ...TABS[0], hindiFallbackPanel: 'बसावटें (2)' },
+        { ...TABS[1], hindiFallbackPanel: 'गांव (2)' },
+      ])(
+        'shows the translated level-6 plural as-is on the $tab tab',
+        ({ levelTitles, upToLevelFour, levelFive, hindiFallbackPanel }) => {
+          mockHierarchyTitles([...levelTitles, ''])
+
+          renderWithHandlers({ ...upToLevelFour, ...levelFive })
+          fireEvent.focus(screen.getByRole('textbox'))
+
+          expect(screen.getByText(hindiFallbackPanel)).toBeTruthy()
+        }
+      )
+    })
 
     it('drops the habitation when its chip is cleared', () => {
       const [lgd] = TABS

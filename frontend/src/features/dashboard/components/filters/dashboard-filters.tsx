@@ -411,26 +411,25 @@ export function DashboardFilters(props: DashboardFiltersProps) {
     if (value.endsWith('s')) return value
     return `${value}s`
   }
-  const stateLabel = toPluralLabel(
-    hierarchyLabelByLevel[1] ?? t('filters.options.states', 'States')
+  // A tenant's own level title is singular and needs pluralizing. The translated fallbacks are
+  // already plural, and appending an `s` would corrupt them (e.g. `बसावटें`).
+  const toLevelPanelLabel = (level: number, translatedPluralFallback: string): string => {
+    const hierarchyTitle = hierarchyLabelByLevel[level]
+    return hierarchyTitle ? toPluralLabel(hierarchyTitle) : translatedPluralFallback
+  }
+  const stateLabel = toLevelPanelLabel(1, t('filters.options.states', 'States'))
+  const districtLabel = toLevelPanelLabel(2, t('filters.options.districts', 'Districts'))
+  const blockLabel = toLevelPanelLabel(3, t('filters.options.blocks', 'Blocks'))
+  const gramPanchayatLabel = toLevelPanelLabel(
+    4,
+    t('filters.options.gramPanchayats', 'Gram Panchayats')
   )
-  const districtLabel = toPluralLabel(
-    hierarchyLabelByLevel[2] ?? t('filters.options.districts', 'Districts')
-  )
-  const blockLabel = toPluralLabel(
-    hierarchyLabelByLevel[3] ?? t('filters.options.blocks', 'Blocks')
-  )
-  const gramPanchayatLabel = toPluralLabel(
-    hierarchyLabelByLevel[4] ?? t('filters.options.gramPanchayats', 'Gram Panchayats')
-  )
-  const villageLabel = toPluralLabel(
-    hierarchyLabelByLevel[5] ?? t('filters.options.villages', 'Villages')
-  )
-  const sixthLevelLabel = toPluralLabel(
-    hierarchyLabelByLevel[6] ??
-      (isDepartmentTab
-        ? t('filters.options.villages', 'Villages')
-        : t('filters.options.habitations', 'Habitations'))
+  const villageLabel = toLevelPanelLabel(5, t('filters.options.villages', 'Villages'))
+  const sixthLevelLabel = toLevelPanelLabel(
+    6,
+    isDepartmentTab
+      ? t('filters.options.villages', 'Villages')
+      : t('filters.options.habitations', 'Habitations')
   )
   // Singular per-level names shown as a caption under each breadcrumb chip.
   // Prefers tenant-specific hierarchy titles (API) and falls back to the shared
