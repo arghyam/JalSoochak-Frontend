@@ -167,6 +167,25 @@ describe('SupplyOutageDistributionWidget', () => {
     )
   })
 
+  it('shows the error message over time when the trend fails and no reason has a count', () => {
+    renderWidget(
+      withSupplyOutage({
+        reasons: {
+          data: [{ ...OUTAGE_REASONS, reasons: { electricityFailure: 0 } }],
+          isLoading: false,
+          isError: false,
+        },
+        distribution: { ...DISTRIBUTION, overTime: [], isOverTimeError: true },
+      }),
+      'LGD_2',
+      { defaultViewBy: 'TIME' }
+    )
+
+    expect(screen.getByLabelText<HTMLSelectElement>(VIEW_BY).value).toBe('time')
+    expect(screen.getByText('Failed to load data. Please reload the page.')).toBeTruthy()
+    expect(screen.queryByText('No data available')).toBeNull()
+  })
+
   it('lets the user leave empty child regions for the trend', () => {
     renderWidget(withSupplyOutage({ distribution: { ...DISTRIBUTION, byRegion: [] } }))
 

@@ -48,7 +48,8 @@ function SupplyOutageDistributionContent({
       </Flex>
     )
   }
-  if (reasons.isError) {
+  // A failed trend is an error in the time view even when the reasons are all zero.
+  if (reasons.isError || (viewBy === 'time' && distribution.isOverTimeError)) {
     return <ChartEmptyState minHeight="100%" message={getWidgetErrorMessage(t)} />
   }
   if (!hasOutageReasonsData) {
@@ -65,9 +66,6 @@ function SupplyOutageDistributionContent({
     ) : (
       <ChartEmptyState minHeight="100%" />
     )
-  }
-  if (distribution.isOverTimeError) {
-    return <ChartEmptyState minHeight="100%" message={getWidgetErrorMessage(t)} />
   }
   return hasTimeTrendData ? (
     <MonthlyTrendChart
