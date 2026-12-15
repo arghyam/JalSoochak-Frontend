@@ -10,7 +10,7 @@
 import type { LanguageCode } from '@/app/i18n'
 
 /** Administrative (LGD) drilldown levels, shallowest first. */
-export type AdministrativeLevel = 'district' | 'block' | 'gramPanchayat' | 'village'
+export type AdministrativeLevel = 'district' | 'block' | 'gramPanchayat' | 'village' | 'habitation'
 
 /** Departmental drilldown levels, shallowest first. */
 export type DepartmentalLevel =
@@ -69,6 +69,7 @@ export interface AnalyticsEventParamMap {
     block_name?: string
     gram_panchayat_name?: string
     village_name?: string
+    habitation_name?: string
     zone_name?: string
     circle_name?: string
     division_name?: string

@@ -24,6 +24,7 @@ type UseCentralDashboardNavigationParams = {
   handleDepartmentZoneChange: (value: string, source?: DrilldownSource) => void
   handleDistrictChange: (value: string, source?: DrilldownSource) => void
   handleGramPanchayatChange: (value: string, source?: DrilldownSource) => void
+  handleHabitationChange: (value: string, source?: DrilldownSource) => void
   handleVillageChange: (value: string, source?: DrilldownSource) => void
   isCentralLandingView: boolean
   isDepartmentCircleSelected: boolean
@@ -61,6 +62,7 @@ export function useCentralDashboardNavigation({
   handleDepartmentZoneChange,
   handleDistrictChange,
   handleGramPanchayatChange,
+  handleHabitationChange,
   handleVillageChange,
   isCentralLandingView,
   isDepartmentCircleSelected,
@@ -228,6 +230,7 @@ export function useCentralDashboardNavigation({
     block: handleBlockChange,
     gramPanchayat: handleGramPanchayatChange,
     village: handleVillageChange,
+    habitation: handleHabitationChange,
     departmentZone: handleDepartmentZoneChange,
     departmentCircle: handleDepartmentCircleChange,
     departmentDivision: handleDepartmentDivisionChange,

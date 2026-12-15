@@ -4346,6 +4346,104 @@ describe('CentralDashboard', () => {
     expect(data.readingCompliance.schemeId).toBe(1234)
   })
 
+  describe('the sixth level', () => {
+    const LGD_VILLAGE_SEARCH =
+      'district=11:211:sangareddy&block=22:322:patancheru&gramPanchayat=33:433:ismailkhanpet&village=44:544:rudraram'
+
+    beforeEach(() => {
+      ;(useDashboardData as jest.Mock).mockReturnValue({
+        data: mockDashboardData,
+        isLoading: false,
+        error: null,
+      })
+      ;(useLocationHierarchyQuery as jest.Mock).mockReturnValue({
+        data: {
+          data: {
+            levels: [1, 2, 3, 4, 5, 6].map((level) => ({
+              level,
+              levelName: [{ title: `Level ${level}` }],
+            })),
+          },
+        },
+      })
+    })
+
+    const showTelangana = (search: string) => {
+      mockUseParams.mockReturnValue({ stateSlug: 'telangana' })
+      mockUseSearchParams.mockReturnValue([new URLSearchParams(search), jest.fn()])
+      ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+        data: {
+          totalStatesCount: 1,
+          states: [{ value: 'telangana', label: 'Telangana', tenantId: 16, tenantCode: 'TG' }],
+        },
+      })
+    }
+
+    it('draws a selected habitation as LGD_6 and reads its schemes', () => {
+      showTelangana(`${LGD_VILLAGE_SEARCH}&habitation=55:655:kothapet`)
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(getLatestLayoutProps().layout.levelKey).toBe('LGD_6')
+      expect(useSchemePerformanceQuery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({ tenantId: 16, parentLgdId: 655 }),
+          enabled: true,
+        })
+      )
+      expect(
+        getLatestDashboardFilterProps<{ selectedHabitation: string }>().selectedHabitation
+      ).toBe('55:655:kothapet')
+    })
+
+    it('selects a habitation through the filters', () => {
+      showTelangana(LGD_VILLAGE_SEARCH)
+
+      renderWithProviders(<CentralDashboard />)
+
+      const { onHabitationChange } = getLatestDashboardFilterProps<{
+        onHabitationChange: (value: string) => void
+      }>()
+      act(() => {
+        onHabitationChange('55:655:kothapet')
+      })
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: expect.stringContaining(
+            'village=44%3A544%3Arudraram&habitation=55%3A655%3Akothapet'
+          ),
+        })
+      )
+    })
+
+    it('draws a selected departmental village as DEPARTMENT_6 and reads its schemes', () => {
+      mockUseParams.mockReturnValue({ stateSlug: 'assam' })
+      mockUseSearchParams.mockReturnValue([
+        new URLSearchParams(
+          'departmentZone=601:department-zone&departmentCircle=701:department-circle&departmentDivision=801:department-division&departmentSubdivision=901:department-subdivision&departmentVillage=951:department-village'
+        ),
+        jest.fn(),
+      ])
+      ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+        data: {
+          totalStatesCount: 1,
+          states: [{ value: 'assam', label: 'Assam', tenantId: 17, tenantCode: 'AS' }],
+        },
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(getLatestLayoutProps().layout.levelKey).toBe('DEPARTMENT_6')
+      expect(useSchemePerformanceQuery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({ tenantId: 17, parentDepartmentId: 951 }),
+          enabled: true,
+        })
+      )
+    })
+  })
+
   it('normalizes picker-style duration values before requesting departmental subdivision analytics', () => {
     ;(useDashboardData as jest.Mock).mockReturnValue({
       data: mockDashboardData,

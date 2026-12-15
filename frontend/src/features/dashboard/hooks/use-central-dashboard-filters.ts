@@ -72,6 +72,7 @@ export function useCentralDashboardFilters({
   const selectedBlock = selectedDistrict ? (searchParams.get('block') ?? '') : ''
   const selectedGramPanchayat = selectedBlock ? (searchParams.get('gramPanchayat') ?? '') : ''
   const selectedVillage = selectedGramPanchayat ? (searchParams.get('village') ?? '') : ''
+  const selectedHabitation = selectedVillage ? (searchParams.get('habitation') ?? '') : ''
   const selectedDepartmentZoneFromUrl = searchParams.get('departmentZone') ?? ''
   const selectedDepartmentCircleFromUrl = searchParams.get('departmentCircle') ?? ''
   const selectedDepartmentDivisionFromUrl = searchParams.get('departmentDivision') ?? ''
@@ -86,21 +87,27 @@ export function useCentralDashboardFilters({
     selectedDepartmentVillageFromUrl
   )
   const hasLgdParamsInUrl = Boolean(
-    selectedDistrict || selectedBlock || selectedGramPanchayat || selectedVillage
+    selectedDistrict ||
+    selectedBlock ||
+    selectedGramPanchayat ||
+    selectedVillage ||
+    selectedHabitation
   )
   const hasStoredLgdFilters = Boolean(
     storedFilters.selectedState ||
     storedFilters.selectedDistrict ||
     storedFilters.selectedBlock ||
     storedFilters.selectedGramPanchayat ||
-    storedFilters.selectedVillage
+    storedFilters.selectedVillage ||
+    storedFilters.selectedHabitation
   )
   const hasStoredDepartmentFilters = Boolean(
     storedFilters.selectedDepartmentState ||
     storedFilters.selectedDepartmentZone ||
     storedFilters.selectedDepartmentCircle ||
     storedFilters.selectedDepartmentDivision ||
-    storedFilters.selectedDepartmentSubdivision
+    storedFilters.selectedDepartmentSubdivision ||
+    storedFilters.selectedDepartmentVillage
   )
   const shouldHydrateFromStoredFilters =
     !selectedState &&
@@ -255,6 +262,7 @@ export function useCentralDashboardFilters({
     selectedBlock,
     selectedGramPanchayat,
     selectedVillage,
+    selectedHabitation,
   ]
   const { effectiveTrailIndex } = computeTrailIndices(selectionTrailValues, activeTrailIndex)
   const effectiveSelectedState = effectiveTrailIndex >= 0 ? selectedState : ''
@@ -262,12 +270,14 @@ export function useCentralDashboardFilters({
   const effectiveSelectedBlock = effectiveTrailIndex >= 2 ? selectedBlock : ''
   const effectiveSelectedGramPanchayat = effectiveTrailIndex >= 3 ? selectedGramPanchayat : ''
   const effectiveSelectedVillage = effectiveTrailIndex >= 4 ? selectedVillage : ''
+  const effectiveSelectedHabitation = effectiveTrailIndex >= 5 ? selectedHabitation : ''
   const isLgdTabActive = filterTabIndex === 0
   const isStateSelected = isLgdTabActive && Boolean(effectiveSelectedState)
   const isDistrictSelected = isLgdTabActive && Boolean(effectiveSelectedDistrict)
   const isBlockSelected = isLgdTabActive && Boolean(effectiveSelectedBlock)
   const isGramPanchayatSelected = isLgdTabActive && Boolean(effectiveSelectedGramPanchayat)
   const isVillageSelected = isLgdTabActive && Boolean(effectiveSelectedVillage)
+  const isHabitationSelected = isLgdTabActive && Boolean(effectiveSelectedHabitation)
   const isDepartmentTabActive = !isLgdTabActive
   const effectiveSelectedDepartmentState =
     isDepartmentTabActive && !selectedDepartmentState ? selectedState : selectedDepartmentState
@@ -289,18 +299,20 @@ export function useCentralDashboardFilters({
   const isHierarchyFourthLevelSelected = isLgdTabActive
     ? isGramPanchayatSelected
     : isDepartmentDivisionSelected
+  // Levels 5 and 6 are both leaves: a level-6 selection narrows the level-5 view.
   const isHierarchyLeafSelected = isLgdTabActive
-    ? isVillageSelected
+    ? isVillageSelected || isHabitationSelected
     : isDepartmentSubdivisionSelected || isDepartmentVillageSelected
   const activeLeafSelection = isLgdTabActive
-    ? effectiveSelectedVillage
+    ? effectiveSelectedHabitation || effectiveSelectedVillage
     : selectedDepartmentVillage || selectedDepartmentSubdivision
   const hasLgdLandingFilters =
     isStateSelected ||
     isDistrictSelected ||
     isBlockSelected ||
     isGramPanchayatSelected ||
-    isVillageSelected
+    isVillageSelected ||
+    isHabitationSelected
   const hasDepartmentLandingFilters =
     Boolean(effectiveSelectedDepartmentState) ||
     Boolean(selectedDepartmentZone) ||
@@ -432,10 +444,12 @@ export function useCentralDashboardFilters({
           block: '',
           gramPanchayat: '',
           village: '',
+          habitation: '',
           departmentZone: storedFilters.selectedDepartmentZone ?? '',
           departmentCircle: storedFilters.selectedDepartmentCircle ?? '',
           departmentDivision: storedFilters.selectedDepartmentDivision ?? '',
           departmentSubdivision: storedFilters.selectedDepartmentSubdivision ?? '',
+          departmentVillage: storedFilters.selectedDepartmentVillage ?? '',
         },
       })
       return
@@ -453,6 +467,7 @@ export function useCentralDashboardFilters({
         block: storedFilters.selectedBlock ?? '',
         gramPanchayat: storedFilters.selectedGramPanchayat ?? '',
         village: storedFilters.selectedVillage ?? '',
+        habitation: storedFilters.selectedHabitation ?? '',
         tab: 'administrative',
       },
     })
@@ -465,9 +480,11 @@ export function useCentralDashboardFilters({
     storedFilters.selectedDepartmentDivision,
     storedFilters.selectedDepartmentState,
     storedFilters.selectedDepartmentSubdivision,
+    storedFilters.selectedDepartmentVillage,
     storedFilters.selectedDepartmentZone,
     storedFilters.selectedDistrict,
     storedFilters.selectedGramPanchayat,
+    storedFilters.selectedHabitation,
     storedFilters.selectedState,
     storedFilters.selectedVillage,
     navigate,
@@ -495,6 +512,7 @@ export function useCentralDashboardFilters({
       block: '',
       gramPanchayat: '',
       village: '',
+      habitation: '',
       tab: nextTab,
     })
   }
@@ -508,6 +526,7 @@ export function useCentralDashboardFilters({
         block: '',
         gramPanchayat: '',
         village: '',
+        habitation: '',
         tab: 'administrative',
       },
       source
@@ -523,6 +542,7 @@ export function useCentralDashboardFilters({
         block: value,
         gramPanchayat: '',
         village: '',
+        habitation: '',
         tab: 'administrative',
       },
       source
@@ -538,6 +558,7 @@ export function useCentralDashboardFilters({
         block: selectedBlock,
         gramPanchayat: value,
         village: '',
+        habitation: '',
         tab: 'administrative',
       },
       source
@@ -554,6 +575,23 @@ export function useCentralDashboardFilters({
         block: selectedBlock,
         gramPanchayat: selectedGramPanchayat,
         village: nextVillage,
+        habitation: '',
+        tab: 'administrative',
+      },
+      source
+    )
+  }
+  const handleHabitationChange = (value: string, source?: DrilldownSource) => {
+    setActiveTrailIndex(null)
+    setSelectedScheme('')
+    updateFilterUrl(
+      {
+        state: selectedState,
+        district: selectedDistrict,
+        block: selectedBlock,
+        gramPanchayat: selectedGramPanchayat,
+        village: selectedVillage,
+        habitation: value,
         tab: 'administrative',
       },
       source
@@ -579,6 +617,7 @@ export function useCentralDashboardFilters({
           block: selectedBlock,
           gramPanchayat: selectedGramPanchayat,
           village: selectedVillage,
+          habitation: selectedHabitation,
           departmentZone: '',
           departmentCircle: '',
           departmentDivision: '',
@@ -604,6 +643,7 @@ export function useCentralDashboardFilters({
           block: '',
           gramPanchayat: '',
           village: '',
+          habitation: '',
           departmentZone: '',
           departmentCircle: '',
           departmentDivision: '',
@@ -731,6 +771,7 @@ export function useCentralDashboardFilters({
         block: '',
         gramPanchayat: '',
         village: '',
+        habitation: '',
         departmentZone: '',
         departmentCircle: '',
         departmentDivision: '',
@@ -757,6 +798,7 @@ export function useCentralDashboardFilters({
       block: selectedBlock,
       gramPanchayat: selectedGramPanchayat,
       village: selectedVillage,
+      habitation: selectedHabitation,
     }),
     // Keeps the administrative tab once no level param is left to imply it.
     tab: 'administrative',
@@ -812,6 +854,7 @@ export function useCentralDashboardFilters({
       selectedBlock,
       selectedGramPanchayat,
       selectedVillage,
+      selectedHabitation,
       selectedDuration: effectiveSelectedDuration,
       durationSavedOn,
       selectedScheme,
@@ -841,6 +884,7 @@ export function useCentralDashboardFilters({
     selectedDepartmentVillage,
     selectedDepartmentZone,
     selectedGramPanchayat,
+    selectedHabitation,
     selectedScheme,
     selectedState,
     selectedVillage,
@@ -860,6 +904,7 @@ export function useCentralDashboardFilters({
     effectiveSelectedDistrict,
     effectiveSelectedDuration,
     effectiveSelectedGramPanchayat,
+    effectiveSelectedHabitation,
     effectiveSelectedState,
     effectiveSelectedVillage,
     effectiveTrailIndex,
@@ -875,6 +920,7 @@ export function useCentralDashboardFilters({
     handleDistrictChange,
     handleFilterTabChange,
     handleGramPanchayatChange,
+    handleHabitationChange,
     handleSelectedDurationChange,
     handleStateChange,
     handleVillageChange,
@@ -891,6 +937,7 @@ export function useCentralDashboardFilters({
     isDepartmentZoneSelected,
     isDistrictSelected,
     isGramPanchayatSelected,
+    isHabitationSelected,
     isHierarchyFourthLevelSelected,
     isHierarchyLeafSelected,
     isHierarchySecondLevelSelected,
@@ -909,6 +956,7 @@ export function useCentralDashboardFilters({
     selectedDistrict,
     selectedDuration,
     selectedGramPanchayat,
+    selectedHabitation,
     selectedScheme,
     selectedState,
     selectedVillage,

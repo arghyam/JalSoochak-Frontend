@@ -48,7 +48,8 @@
       "districts": "ਜ਼ਿਲ੍ਹੇ",
       "blocks": "ਬਲਾਕ",
       "gramPanchayats": "ਗ੍ਰਾਮ ਪੰਚਾਇਤਾਂ",
-      "villages": "ਪਿੰਡ"
+      "villages": "ਪਿੰਡ",
+      "habitations": "Habitations"
     },
     "searchBy": {
       "label": "{{label}} ਨਾਲ ਖੋਜੋ",
@@ -60,7 +61,8 @@
       "zone": "ਜ਼ੋਨ",
       "circle": "ਸਰਕਲ",
       "division": "ਮੰਡਲ",
-      "subDivision": "ਉਪ-ਮੰਡਲ"
+      "subDivision": "ਉਪ-ਮੰਡਲ",
+      "habitation": "Habitation"
     },
     "noOptions": {
       "states": "ਕੋਈ ਰਾਜ ਨਹੀਂ ਮਿਲਿਆ",

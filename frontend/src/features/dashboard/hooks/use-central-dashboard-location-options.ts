@@ -8,13 +8,19 @@ import {
   parseLocationId,
   resolveLgdAnalyticsParentId,
 } from '../utils/central-dashboard-helpers'
-import { type OnboardedPredicatesByLevel, everyRegionOnboarded } from '../utils/onboarded-regions'
+import {
+  type OnboardedPredicatesByLevel,
+  everyRegionOnboarded,
+  noRegionOnboarded,
+} from '../utils/onboarded-regions'
 import { useOnboardedChildrenPredicate } from './use-onboarded-children-predicate'
 import { useOnboardedLocationOptions } from './use-onboarded-location-options'
 
 type UseCentralDashboardLocationOptionsParams = {
   selectedTenant?: StateUtOption
   hierarchyType: 'LGD' | 'DEPARTMENT'
+  /** Whether the active hierarchy has a level 6; `undefined` until its levels have loaded. */
+  hasSixthLevel: boolean | undefined
   activeHierarchySelectedState: string
   activeHierarchySelectedDistrict: string
   activeHierarchySelectedBlock: string
@@ -23,6 +29,9 @@ type UseCentralDashboardLocationOptionsParams = {
   effectiveSelectedBlock: string
   effectiveSelectedGramPanchayat: string
   effectiveSelectedVillage: string
+  effectiveSelectedHabitation: string
+  /** The LGD village as held in the URL, not the breadcrumb trail: the habitations' parent. */
+  selectedVillage: string
   selectedDepartmentVillage: string
   selectedDepartmentSubdivision: string
   selectedDepartmentDivision: string
@@ -39,6 +48,7 @@ type UseCentralDashboardLocationOptionsParams = {
 export function useCentralDashboardLocationOptions({
   selectedTenant,
   hierarchyType,
+  hasSixthLevel,
   activeHierarchySelectedState,
   activeHierarchySelectedDistrict,
   activeHierarchySelectedBlock,
@@ -47,6 +57,8 @@ export function useCentralDashboardLocationOptions({
   effectiveSelectedBlock,
   effectiveSelectedGramPanchayat,
   effectiveSelectedVillage,
+  effectiveSelectedHabitation,
+  selectedVillage,
   selectedDepartmentVillage,
   selectedDepartmentSubdivision,
   selectedDepartmentDivision,
@@ -166,11 +178,35 @@ export function useCentralDashboardLocationOptions({
       parentId: selectedGramPanchayatId,
       options: mapLocationOptions(villageLocationsData?.data),
     })
+  // Habitations, the optional sixth LGD level, are asked for only when the hierarchy has one, so
+  // a five-level tenant makes no extra calls at its villages.
+  const habitationParentId =
+    hierarchyType === 'LGD' && hasSixthLevel
+      ? (parseLocationId(selectedVillage) ??
+        findLocationOption(villageApiOptions, selectedVillage)?.locationId)
+      : undefined
+  const { data: habitationLocationsData } = useLocationChildrenQuery({
+    tenantId: selectedTenant?.tenantId,
+    hierarchyType,
+    parentId: habitationParentId,
+    tenantCode: selectedTenant?.tenantCode,
+    enabled: Boolean(selectedTenant?.tenantId && habitationParentId),
+  })
+  const { options: habitationApiOptions, isOnboarded: isHabitationOnboarded } =
+    useOnboardedLocationOptions({
+      tenantId: selectedTenant?.tenantId,
+      hierarchyType,
+      parentId: habitationParentId,
+      // Without a parent the children query's key is the root list's, so its data isn't ours.
+      options: habitationParentId ? mapLocationOptions(habitationLocationsData?.data) : [],
+    })
   const lgdAnalyticsParentId = resolveLgdAnalyticsParentId({
+    selectedHabitation: effectiveSelectedHabitation,
     selectedVillage: effectiveSelectedVillage,
     selectedGramPanchayat: effectiveSelectedGramPanchayat,
     selectedBlock: effectiveSelectedBlock,
     selectedDistrict: effectiveSelectedDistrict,
+    habitationOptions: habitationApiOptions,
     villageOptions: villageApiOptions,
     gramPanchayatOptions: gramPanchayatApiOptions,
     blockOptions: blockApiOptions,
@@ -204,6 +240,8 @@ export function useCentralDashboardLocationOptions({
           block: isBlockOnboarded,
           gramPanchayat: isGramPanchayatOnboarded,
           village: isVillageOnboarded,
+          // A hierarchy without a level 6 has no habitation to show, so a linked one is dropped.
+          habitation: hasSixthLevel === false ? noRegionOnboarded : isHabitationOnboarded,
         }
       : {
           departmentZone: isDistrictLevelOnboarded,
@@ -231,6 +269,7 @@ export function useCentralDashboardLocationOptions({
     departmentAnalyticsParentId,
     districtApiOptions,
     gramPanchayatApiOptions,
+    habitationApiOptions,
     isOnboardedByLevel,
     lgdAnalyticsParentId,
     tenantBoundaryLocationOptions,

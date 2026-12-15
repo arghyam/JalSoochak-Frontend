@@ -45,6 +45,7 @@ describe('useCentralDashboardNavigation onboarded drilldown', () => {
     handleDepartmentZoneChange: jest.fn<ChangeHandler>(),
     handleDistrictChange: jest.fn<ChangeHandler>(),
     handleGramPanchayatChange: jest.fn<ChangeHandler>(),
+    handleHabitationChange: jest.fn<ChangeHandler>(),
     handleVillageChange: jest.fn<ChangeHandler>(),
   }
 

@@ -11,6 +11,7 @@ const noSelections: Record<LocationSelectionLevel, string> = {
   block: '',
   gramPanchayat: '',
   village: '',
+  habitation: '',
   departmentZone: '',
   departmentCircle: '',
   departmentDivision: '',
@@ -81,6 +82,28 @@ describe('useOnboardedSelectionGuard', () => {
     )
 
     expect(clearSelectionFrom).not.toHaveBeenCalled()
+  })
+
+  it('clears a habitation that is not onboarded, keeping its village', () => {
+    renderGuard(
+      {
+        district: '12:12:amritsar',
+        block: '121:121:ajnala',
+        gramPanchayat: '1201:1201:gp',
+        village: '12010:12010:village',
+        habitation: '120100:120100:tola',
+      },
+      {
+        district: onboardedIds(12),
+        block: onboardedIds(121),
+        gramPanchayat: onboardedIds(1201),
+        village: onboardedIds(12010),
+        habitation: onboardedIds(),
+      }
+    )
+
+    expect(clearSelectionFrom).toHaveBeenCalledTimes(1)
+    expect(clearSelectionFrom).toHaveBeenCalledWith('habitation')
   })
 
   it('clears a selection that carries no id', () => {

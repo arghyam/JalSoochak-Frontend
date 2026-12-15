@@ -48,7 +48,8 @@
       "districts": "जिले",
       "blocks": "ब्लॉक",
       "gramPanchayats": "ग्राम पंचायतें",
-      "villages": "गांव"
+      "villages": "गांव",
+      "habitations": "बसावटें"
     },
     "searchBy": {
       "label": "{{label}} द्वारा खोजें",
@@ -60,7 +61,8 @@
       "zone": "जोन",
       "circle": "सर्कल",
       "division": "डिवीजन",
-      "subDivision": "उप-विभाग"
+      "subDivision": "उप-विभाग",
+      "habitation": "बसावट"
     },
     "noOptions": {
       "states": "कोई राज्य नहीं मिला",

@@ -8,6 +8,8 @@ export type LayoutLevelSelection = {
   isHierarchyThirdLevelSelected: boolean
   isHierarchyFourthLevelSelected: boolean
   isHierarchyLeafSelected: boolean
+  /** The LGD level-6 location, which narrows the level-5 leaf. */
+  isHabitationSelected: boolean
   /** The departmental level-6 location, which narrows the level-5 leaf. */
   isDepartmentVillageSelected: boolean
 }
@@ -17,7 +19,11 @@ type HierarchyLevelNumber = 1 | 2 | 3 | 4 | 5 | 6
 /** The deepest selected level wins, whether or not the levels above it are selected. */
 function selectedLevelNumber(selection: LayoutLevelSelection): HierarchyLevelNumber {
   if (selection.isHierarchyLeafSelected) {
-    return selection.hierarchyType === 'DEPARTMENT' && selection.isDepartmentVillageSelected ? 6 : 5
+    const isSixthLevelSelected =
+      selection.hierarchyType === 'DEPARTMENT'
+        ? selection.isDepartmentVillageSelected
+        : selection.isHabitationSelected
+    return isSixthLevelSelected ? 6 : 5
   }
   if (selection.isHierarchyFourthLevelSelected) return 4
   if (selection.isHierarchyThirdLevelSelected) return 3

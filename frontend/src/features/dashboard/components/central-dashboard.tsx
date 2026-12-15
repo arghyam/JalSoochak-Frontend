@@ -33,6 +33,7 @@ import { resolvePerformanceTrendRange } from '../utils/performance-trend-range'
 import { isSingleTenantMode } from '@/config/server-config'
 import { trackEvent } from '@/shared/lib/analytics'
 import { resolveDashboardLevel } from '../utils/dashboard-level'
+import { hasHierarchyLevel } from '../utils/location-hierarchy'
 
 const DASHBOARD_DURATION_DATE_FORMAT = 'DD/MM/YYYY'
 
@@ -81,6 +82,7 @@ export function CentralDashboard({
     effectiveSelectedDistrict,
     effectiveSelectedDuration,
     effectiveSelectedGramPanchayat,
+    effectiveSelectedHabitation,
     effectiveSelectedState,
     effectiveSelectedVillage,
     effectiveTrailIndex,
@@ -96,6 +98,7 @@ export function CentralDashboard({
     handleDistrictChange,
     handleFilterTabChange,
     handleGramPanchayatChange,
+    handleHabitationChange,
     handleSelectedDurationChange,
     handleStateChange,
     handleVillageChange,
@@ -112,6 +115,7 @@ export function CentralDashboard({
     isDepartmentZoneSelected,
     isDistrictSelected,
     isGramPanchayatSelected,
+    isHabitationSelected,
     isHierarchyFourthLevelSelected,
     isHierarchyLeafSelected,
     isHierarchySecondLevelSelected,
@@ -128,6 +132,7 @@ export function CentralDashboard({
     selectedDepartmentZone,
     selectedDistrict,
     selectedGramPanchayat,
+    selectedHabitation,
     selectedScheme,
     selectedState,
     selectedVillage,
@@ -220,6 +225,7 @@ export function CentralDashboard({
     isHierarchyThirdLevelSelected,
     isHierarchyFourthLevelSelected,
     isHierarchyLeafSelected,
+    isHabitationSelected,
     isDepartmentVillageSelected,
     dashboardLayout: tenantPublicConfig?.dashboardLayout ?? null,
     hasResolvedTenantPublicConfig: hasResolvedTenantPublicConfig && !isSelectedTenantPending,
@@ -265,6 +271,7 @@ export function CentralDashboard({
   } = useCentralDashboardLocationOptions({
     selectedTenant,
     hierarchyType,
+    hasSixthLevel: hasHierarchyLevel(locationHierarchyData, 6),
     activeHierarchySelectedState,
     activeHierarchySelectedDistrict,
     activeHierarchySelectedBlock,
@@ -273,6 +280,8 @@ export function CentralDashboard({
     effectiveSelectedBlock,
     effectiveSelectedGramPanchayat,
     effectiveSelectedVillage,
+    effectiveSelectedHabitation,
+    selectedVillage,
     selectedDepartmentVillage,
     selectedDepartmentSubdivision,
     selectedDepartmentDivision,
@@ -293,6 +302,7 @@ export function CentralDashboard({
       block: selectedBlock,
       gramPanchayat: selectedGramPanchayat,
       village: selectedVillage,
+      habitation: selectedHabitation,
       departmentZone: selectedDepartmentZone,
       departmentCircle: selectedDepartmentCircle,
       departmentDivision: selectedDepartmentDivision,
@@ -569,6 +579,7 @@ export function CentralDashboard({
       handleDepartmentZoneChange,
       handleDistrictChange,
       handleGramPanchayatChange,
+      handleHabitationChange,
       handleVillageChange,
       isCentralLandingView,
       isDepartmentCircleSelected,
@@ -755,6 +766,7 @@ export function CentralDashboard({
     onDepartmentZoneChange: handleDepartmentZoneChange,
     onDistrictChange: handleDistrictChange,
     onGramPanchayatChange: handleGramPanchayatChange,
+    onHabitationChange: handleHabitationChange,
     onOutageDistributionTimeScaleTabChange: setOutageDistributionTimeScaleTab,
     onQuantityTimeScaleTabChange: setQuantityTimeScaleTab,
     onRegularityTimeScaleTabChange: setRegularityTimeScaleTab,
@@ -795,6 +807,7 @@ export function CentralDashboard({
     selectedDistrict,
     selectedDuration: effectiveSelectedDuration,
     selectedGramPanchayat,
+    selectedHabitation,
     selectedScheme,
     selectedState,
     selectedVillage,
