@@ -134,6 +134,21 @@ export function DashboardMapPerformanceSection({
     closeHandlerRef.current = onMapFullscreenClose
   }, [onMapFullscreenClose])
 
+  // The scroll lock lives with the overlay, so a level that drops the map (or is still resolving
+  // its layout) releases it, while `isMapFullscreen` survives to reopen the map where it returns.
+  useEffect(() => {
+    if (!isFullscreenOverlayOpen) {
+      return
+    }
+
+    const originalOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    return () => {
+      document.body.style.overflow = originalOverflow
+    }
+  }, [isFullscreenOverlayOpen])
+
   useEffect(() => {
     if (!isFullscreenOverlayOpen) {
       return

@@ -13,19 +13,6 @@ export function useCentralDashboardMapUiState() {
       return
     }
 
-    const originalOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    return () => {
-      document.body.style.overflow = originalOverflow
-    }
-  }, [isMapFullscreen])
-
-  useEffect(() => {
-    if (!isMapFullscreen) {
-      return
-    }
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsMapFullscreen(false)

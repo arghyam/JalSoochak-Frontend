@@ -145,6 +145,43 @@ describe('DashboardMapPerformanceSection', () => {
     expect(onMapFullscreenClose).toHaveBeenCalledTimes(1)
   })
 
+  it('locks body scroll only while the fullscreen overlay is mounted', () => {
+    document.body.style.overflow = 'auto'
+    const renderSection = (shouldShowMapAlongsidePerformance: boolean) => (
+      <DashboardMapPerformanceSection
+        activeLeafSelection=""
+        shouldShowMapAlongsidePerformance={shouldShowMapAlongsidePerformance}
+        isMapFullscreen
+        onMapFullscreenClose={jest.fn()}
+        performanceSummaryCardMaxHeight={{ base: '420px', sm: '520px', lg: '710px' }}
+        performanceSummaryTitle="Performance Summary"
+        overallPerformanceTableData={rows}
+        isOverallPerformanceLoading={false}
+        overallPerformanceEntityLabel="State/UT"
+        overallPerformanceScrollHeight="620px"
+        onOverallPerformanceRowClick={jest.fn()}
+        onOverallPerformanceRowHover={jest.fn()}
+        mapProps={mapProps}
+      />
+    )
+
+    const { rerender, unmount } = renderWithProviders(renderSection(true))
+    expect(document.body.style.overflow).toBe('hidden')
+
+    // A level without the map alongside the table: fullscreen stays on, the overlay goes.
+    rerender(renderSection(false))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.overflow).toBe('auto')
+
+    rerender(renderSection(true))
+    expect(document.body.style.overflow).toBe('hidden')
+
+    // A layout without the map widget unmounts the section while fullscreen is on.
+    unmount()
+    expect(document.body.style.overflow).toBe('auto')
+    document.body.style.overflow = ''
+  })
+
   it('focuses fullscreen map, closes on Escape, and restores focus when closed', async () => {
     const onMapFullscreenClose = jest.fn()
     const previousFocusTarget = document.createElement('button')

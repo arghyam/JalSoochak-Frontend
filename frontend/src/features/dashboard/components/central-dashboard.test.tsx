@@ -7232,14 +7232,38 @@ describe('CentralDashboard', () => {
       ).toEqual(['Regularity', 'Quantity in LPCD'])
     })
 
-    it('shows a spinner while the tenant list loads at a tenant URL', () => {
+    it('shows a spinner while the tenant list is pending at a tenant URL, even if paused offline', () => {
       showAssamState()
-      ;(useLocationSearchQuery as jest.Mock).mockReturnValue({ data: undefined, isLoading: true })
+      // A first request paused offline is pending without fetching, so `isLoading` is false.
+      ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isPending: true,
+        isLoading: false,
+      })
 
       renderWithProviders(<CentralDashboard />)
 
       expect(screen.getByText('Loading...')).toBeTruthy()
       expect(screen.queryAllByTestId('dashboard-row')).toHaveLength(0)
+    })
+
+    it('draws the built-in layout when the tenant list fails to load at a tenant URL', () => {
+      showAssamState()
+      ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isPending: false,
+        isLoading: false,
+        isError: true,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(getLatestLayoutProps().layout).toEqual({
+        levelKey: 'LGD_1',
+        rows: DEFAULT_LAYOUTS.LGD_1,
+        source: 'builtIn',
+      })
+      expect(screen.getAllByTestId('dashboard-row')).toHaveLength(DEFAULT_LAYOUTS.LGD_1.length)
     })
 
     it('draws the built-in layout when the tenant config fails to load', () => {

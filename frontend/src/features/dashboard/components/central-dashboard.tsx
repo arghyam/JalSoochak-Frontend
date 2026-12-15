@@ -164,7 +164,7 @@ export function CentralDashboard({
   const dashboardData = data ?? EMPTY_DASHBOARD_DATA
   const emptyOptions: SearchableSelectOption[] = []
   const emptyEntityPerformance: EntityPerformance[] = []
-  const { data: locationSearchData, isLoading: isLocationSearchLoading } = useLocationSearchQuery()
+  const { data: locationSearchData, isPending: isLocationSearchPending } = useLocationSearchQuery()
   const locationSearchStates = locationSearchData?.states ?? []
   const hasCompleteTenantIds =
     locationSearchStates.length > 0 &&
@@ -210,7 +210,8 @@ export function CentralDashboard({
     isDepartmentZoneSelected,
   })
   // A tenant URL has no tenant until the tenant list loads, so its config can't have been read yet.
-  const isSelectedTenantPending = !selectedTenant && isLocationSearchLoading
+  // `isPending`, not `isLoading`: a first request paused offline isn't fetching, yet still pending.
+  const isSelectedTenantPending = !selectedTenant && isLocationSearchPending
   const { layout, dataNeeds, isLayoutResolving } = useCentralDashboardLayout({
     // The landing view of `useCentralDashboardQueries`.
     isCentralLandingView: !hasCentralLandingFilters,
