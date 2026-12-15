@@ -174,6 +174,7 @@ export function buildCentralDashboardKpiMetrics({
 
   const metrics = [
     {
+      id: 'SCHEMES_SUPPLYING_WATER',
       label: t('kpi.labels.schemesSupplyingWater', {
         defaultValue: 'Schemes Supplying Water',
       }),
@@ -185,6 +186,7 @@ export function buildCentralDashboardKpiMetrics({
       }),
     },
     {
+      id: 'QUANTITY_MLD',
       label: t('kpi.labels.quantityInMld', { defaultValue: 'Quantity in MLD' }),
       value: formatQuantityMld(currentWaterSupplyKpis.quantityMld),
       trend: buildNeutralAwareTrend(
@@ -233,6 +235,7 @@ export function buildCentralDashboardKpiMetrics({
       ),
     },
     {
+      id: 'QUANTITY_LPCD',
       label: t('kpi.labels.quantityInLpcd', { defaultValue: 'Quantity in LPCD' }),
       value: formatNumber(currentWaterSupplyKpis.quantityLpcd, {
         minimumFractionDigits: 0,
@@ -290,6 +293,7 @@ export function buildCentralDashboardKpiMetrics({
       ),
     },
     {
+      id: 'REGULARITY',
       label: t('kpi.labels.regularity', { defaultValue: 'Regularity' }),
       value: `${formatNumber(currentRegularityKpi, {
         minimumFractionDigits: 1,
@@ -326,6 +330,7 @@ export function buildCentralDashboardKpiMetrics({
       ),
     },
     {
+      id: 'CRITICAL_SCHEMES',
       label: t('kpi.labels.criticalSchemes', { defaultValue: 'Critical Schemes' }),
       value: formatNumber(criticalSchemesCount),
       tooltipContent: t('kpi.tooltips.criticalSchemes.description', {

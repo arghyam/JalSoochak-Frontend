@@ -1214,6 +1214,50 @@ describe('dashboardApi.getTenantPublicConfig', () => {
     expect(res.displayDepartmentMapLevels).toEqual([true, true, true, true, true, true])
     expect(res.displayDepartmentMaps).toBe(true)
     expect(res.displayMapLgdLevels).toEqual([true, true, true, true, true, true])
+    expect(res.dashboardLayout).toBeNull()
+  })
+
+  it("reads the tenant's dashboard layout", async () => {
+    mockGet.mockResolvedValueOnce({
+      data: {
+        data: {
+          configs: {
+            DASHBOARD_LAYOUT: {
+              version: 1,
+              levels: {
+                LGD_1: { useDefault: true },
+                DEPARTMENT_2: {
+                  rows: [{ columns: 2, widgets: [{ type: 'SCHEME_STATUS' }] }],
+                },
+              },
+            },
+          },
+        },
+      },
+    } as never)
+    const { dashboardApi } = await import('./dashboard-api')
+    const res = await dashboardApi.getTenantPublicConfig(5)
+    expect(res.dashboardLayout).toEqual({
+      version: 1,
+      levels: {
+        LGD_1: { useDefault: true },
+        DEPARTMENT_2: {
+          rows: [{ columns: 2, widgets: [{ type: 'SCHEME_STATUS', options: {} }] }],
+        },
+      },
+    })
+  })
+
+  it('reads a dashboard layout of an unknown version as none, with a warning', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    mockGet.mockResolvedValueOnce({
+      data: { data: { configs: { DASHBOARD_LAYOUT: { version: 2, levels: {} } } } },
+    } as never)
+    const { dashboardApi } = await import('./dashboard-api')
+    const res = await dashboardApi.getTenantPublicConfig(5)
+    expect(res.dashboardLayout).toBeNull()
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Tenant 5: version'))
+    warnSpy.mockRestore()
   })
 
   it('reads average members and date format from configs', async () => {

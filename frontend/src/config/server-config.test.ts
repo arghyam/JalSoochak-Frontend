@@ -6,6 +6,7 @@ type TestWindow = Window & {
     SINGLE_TENANT_MODE?: boolean
     CAPTCHA_ENABLED?: boolean
     RECAPTCHA_SITE_KEY?: string
+    SHOW_NATIONAL_SUPPLY_OUTAGE_CHARTS?: boolean
     FIREBASE?: Record<string, string>
   }
 }
@@ -49,6 +50,21 @@ describe('server-config', () => {
     w.APP_CONFIG = { API_BASE_URL: '', SINGLE_TENANT_MODE: false, CAPTCHA_ENABLED: true }
     ;({ isCaptchaEnabled } = await import('./server-config'))
     expect(isCaptchaEnabled()).toBe(true)
+  })
+
+  it('shouldShowNationalSupplyOutageCharts is true only when the flag is true', async () => {
+    w.APP_CONFIG = { API_BASE_URL: '', SINGLE_TENANT_MODE: false }
+    let { shouldShowNationalSupplyOutageCharts } = await import('./server-config')
+    expect(shouldShowNationalSupplyOutageCharts()).toBe(false)
+
+    jest.resetModules()
+    w.APP_CONFIG = {
+      API_BASE_URL: '',
+      SINGLE_TENANT_MODE: false,
+      SHOW_NATIONAL_SUPPLY_OUTAGE_CHARTS: true,
+    }
+    ;({ shouldShowNationalSupplyOutageCharts } = await import('./server-config'))
+    expect(shouldShowNationalSupplyOutageCharts()).toBe(true)
   })
 
   it('getRecaptchaSiteKey returns configured key or empty string', async () => {

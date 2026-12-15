@@ -15,6 +15,7 @@ import { isActiveTenantStatus, toIsoDate } from '../utils/central-dashboard-help
 import { useCentralDashboardFilters } from '../hooks/use-central-dashboard-filters'
 import { useDashboardLevelAnalytics } from '../hooks/use-dashboard-level-analytics'
 import { useCentralDashboardKpis } from '../hooks/use-central-dashboard-kpis'
+import { useCentralDashboardLayout } from '../hooks/use-central-dashboard-layout'
 import { useCentralDashboardQueries } from '../hooks/use-central-dashboard-queries'
 import { useCentralDashboardLabels } from '../hooks/use-central-dashboard-labels'
 import { useCentralDashboardMapUiState } from '../hooks/use-central-dashboard-map-ui-state'
@@ -107,6 +108,7 @@ export function CentralDashboard({
     isDepartmentStateSelected,
     isDepartmentSubdivisionSelected,
     isDepartmentTabActive,
+    isDepartmentVillageSelected,
     isDepartmentZoneSelected,
     isDistrictSelected,
     isGramPanchayatSelected,
@@ -162,11 +164,7 @@ export function CentralDashboard({
   const dashboardData = data ?? EMPTY_DASHBOARD_DATA
   const emptyOptions: SearchableSelectOption[] = []
   const emptyEntityPerformance: EntityPerformance[] = []
-  const districtTableData = emptyEntityPerformance
-  const blockTableData = emptyEntityPerformance
-  const gramPanchayatTableData = emptyEntityPerformance
-  const villageTableData = emptyEntityPerformance
-  const { data: locationSearchData } = useLocationSearchQuery()
+  const { data: locationSearchData, isPending: isLocationSearchPending } = useLocationSearchQuery()
   const locationSearchStates = locationSearchData?.states ?? []
   const hasCompleteTenantIds =
     locationSearchStates.length > 0 &&
@@ -189,12 +187,14 @@ export function CentralDashboard({
     averagePersonsPerHousehold,
     defaultAverageMembersPerHousehold,
     defaultWaterNormLitersPerPersonPerDay,
+    hasResolvedTenantPublicConfig,
     litersPerPersonPerDay,
     screenDateFormat,
     selectedTenant,
     shouldFetchTenantBoundaryGeoJson,
     shouldShowMapAlongsidePerformance,
     tableDateFormat,
+    tenantPublicConfig,
   } = useCentralDashboardTenantConfig({
     singleTenantOverride,
     locationSearchStates,
@@ -208,6 +208,21 @@ export function CentralDashboard({
     isDepartmentDivisionSelected,
     isDepartmentCircleSelected,
     isDepartmentZoneSelected,
+  })
+  // A tenant URL has no tenant until the tenant list loads, so its config can't have been read yet.
+  // `isPending`, not `isLoading`: a first request paused offline isn't fetching, yet still pending.
+  const isSelectedTenantPending = !selectedTenant && isLocationSearchPending
+  const { layout, dataNeeds, isLayoutResolving } = useCentralDashboardLayout({
+    // The landing view of `useCentralDashboardQueries`.
+    isCentralLandingView: !hasCentralLandingFilters,
+    hierarchyType,
+    isHierarchySecondLevelSelected,
+    isHierarchyThirdLevelSelected,
+    isHierarchyFourthLevelSelected,
+    isHierarchyLeafSelected,
+    isDepartmentVillageSelected,
+    dashboardLayout: tenantPublicConfig?.dashboardLayout ?? null,
+    hasResolvedTenantPublicConfig: hasResolvedTenantPublicConfig && !isSelectedTenantPending,
   })
   const nationalDefaultAverageMembersPerHousehold = DEFAULT_PERSONS_PER_HOUSEHOLD
   const nationalDefaultWaterNormLitersPerPersonPerDay = defaultWaterNormLitersPerPersonPerDay
@@ -333,6 +348,7 @@ export function CentralDashboard({
     isOutageDistributionWidgetLoading,
     isOutageReasonsWidgetLoading,
     isOutageReasonsWidgetError,
+    isOutageTrendError,
     isQuantityPerformanceError,
     isQuantityPerformanceLoading,
     isQuantityTimeTrendError,
@@ -387,6 +403,7 @@ export function CentralDashboard({
     knownTenantIds,
     analyticsDateRange,
     analyticsParentId,
+    dataNeeds,
     defaultAverageMembersPerHousehold,
     defaultWaterNormLitersPerPersonPerDay,
     hasCentralLandingFilters,
@@ -611,7 +628,6 @@ export function CentralDashboard({
     operatorsPerformanceTable,
     pumpOperatorsTotal,
     resolvedDashboardData,
-    villagePhotoEvidenceRows,
     waterSupplyOutageDistributionData,
     waterSupplyOutagesData,
   } = buildCentralDashboardResolvedData({
@@ -671,14 +687,14 @@ export function CentralDashboard({
   }
 
   const renderProps = buildCentralDashboardRenderProps({
+    layout,
+    isLayoutResolving,
     activeLeafSelection,
     activeTrailIndex: effectiveTrailIndex,
     analyticsParentId,
     blockOptions,
-    blockTableData,
     districtMapChartData,
     districtOptions,
-    districtTableData,
     durationDateFormat,
     effectiveHoveredOverallPerformanceRow,
     effectiveSelectedState,
@@ -686,20 +702,14 @@ export function CentralDashboard({
     filterTabIndex,
     filteredNationalDashboardBoundary: filteredNationalDashboardBoundaries.nationalBoundary,
     gramPanchayatOptions,
-    gramPanchayatTableData,
     handleMapRegionClick,
     handleOverallPerformanceRowClick,
     handleStateHover,
     hierarchyType,
-    isActiveSchemesError: isSchemePerformanceError,
-    isActiveSchemesLoading: isSchemePerformancePending,
     isAdvancedEnabled,
     isBlockSelected,
     isCentralLandingView,
-    isDepartmentCircleSelected,
-    isDepartmentDivisionSelected,
     isDepartmentStateSelected,
-    isDepartmentZoneSelected,
     isDistrictMapLoading,
     isDistrictSelected,
     isGramPanchayatSelected,
@@ -712,6 +722,7 @@ export function CentralDashboard({
     isOutageDistributionLoading: isOutageDistributionWidgetLoading,
     isOutageReasonsError: isOutageReasonsWidgetError,
     isOutageReasonsLoading: isOutageReasonsWidgetLoading,
+    isOutageTrendError,
     isOverallPerformanceLoading,
     isOverallPerformanceError,
     isQuantityPerformanceError,
@@ -806,9 +817,7 @@ export function CentralDashboard({
     startDate: analyticsDateRange.startDate,
     endDate: analyticsDateRange.endDate,
     villageOptions,
-    villagePhotoEvidenceRows,
     villagePumpOperatorDetails,
-    villageTableData,
     visibleCoreMetrics,
     waterSupplyOutageDistributionData,
     waterSupplyOutagesData,

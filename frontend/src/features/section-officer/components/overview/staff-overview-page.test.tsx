@@ -14,7 +14,6 @@ import {
 } from '../../services/query/use-overview-queries'
 import {
   isSingleTenantMode,
-  shouldShowSupplyOutageCharts,
   shouldShowStaffOverviewNonSubmissionCharts,
   shouldShowStaffOverviewSupplyOutageCharts,
 } from '@/config/server-config'
@@ -54,7 +53,6 @@ jest.mock('../../services/query/use-overview-queries')
 
 jest.mock('@/config/server-config', () => ({
   isSingleTenantMode: jest.fn(() => false),
-  shouldShowSupplyOutageCharts: jest.fn(() => true),
   shouldShowStaffOverviewSupplyOutageCharts: jest.fn(() => true),
   shouldShowStaffOverviewNonSubmissionCharts: jest.fn(() => true),
 }))
@@ -84,9 +82,6 @@ const mockHooks = {
 
 const mockServerConfig = {
   isSingleTenantMode: isSingleTenantMode as jest.MockedFunction<typeof isSingleTenantMode>,
-  shouldShowSupplyOutageCharts: shouldShowSupplyOutageCharts as jest.MockedFunction<
-    typeof shouldShowSupplyOutageCharts
-  >,
   shouldShowStaffOverviewSupplyOutageCharts:
     shouldShowStaffOverviewSupplyOutageCharts as jest.MockedFunction<
       typeof shouldShowStaffOverviewSupplyOutageCharts
@@ -253,7 +248,6 @@ describe('StaffOverviewPage', () => {
     sessionStorage.clear()
     useSectionOfficerFiltersStore.getState().resetAll()
     mockServerConfig.isSingleTenantMode.mockReturnValue(false)
-    mockServerConfig.shouldShowSupplyOutageCharts.mockReturnValue(true)
     mockServerConfig.shouldShowStaffOverviewSupplyOutageCharts.mockReturnValue(true)
     mockServerConfig.shouldShowStaffOverviewNonSubmissionCharts.mockReturnValue(true)
   })

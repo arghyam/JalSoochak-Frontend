@@ -12,428 +12,70 @@ import {
   MenuItem,
   MenuList,
   Text,
+  type BoxProps,
 } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import { LuArrowLeft, LuArrowRight, LuChevronDown } from 'react-icons/lu'
 import { ChartEmptyState, ChartInfoTooltip } from '@/shared/components/common'
 import { buildDashboardGlossary } from '../../utils/dashboard-glossary'
-import { formatIsoDateForDisplay, normalizeDateFormat } from '@/shared/utils/date-format'
-import type { MonthlyTrendPoint } from '../charts/monthly-trend-chart'
 import type {
-  DashboardData,
-  EntityPerformance,
-  PumpOperatorsBySchemeItem,
   ReadingComplianceData,
   ReadingComplianceItem,
   VillagePumpOperatorDetails,
-  WaterSupplyOutageData,
 } from '../../types'
 import { dashboardApi } from '../../services/api/dashboard-api'
 import { dashboardQueryKeys } from '../../services/query/dashboard-query-keys'
 import { usePumpOperatorDetailsQuery } from '../../services/query/use-pump-operator-details-query'
 import { useReadingComplianceQuery } from '../../services/query/use-reading-compliance-query'
-import { SupplyOutageReasonsChart } from '../charts'
 import { ReadingComplianceTable } from '../tables'
-import { PerformanceChartCard } from './performance-chart-card'
-import { ReadingSubmissionStatusCard } from './reading-submission-status-card'
 import { toCapitalizedWords } from '../../utils/format-location-label'
-import { shouldShowSupplyOutageCharts } from '@/config/server-config'
-
-type PerformanceTimeScale = 'day' | 'week' | 'month' | 'quarter' | 'year'
-
-type VillageDashboardScreenProps = {
-  data: DashboardData
-  villagePhotoEvidenceRows: DashboardData['readingCompliance']
-  waterSupplyOutagesData: WaterSupplyOutageData[]
-  villagePumpOperatorDetails: VillagePumpOperatorDetails
-  villagePumpOperators?: VillagePumpOperatorDetails[]
-  tenantCode?: string
-  schemeId?: number
-  allSchemeIds?: number[]
-  startDate?: string
-  endDate?: string
-  quantityTimeTrendData?: MonthlyTrendPoint[]
-  regularityTimeTrendData?: MonthlyTrendPoint[]
-  isQuantityTimeTrendLoading?: boolean
-  isRegularityTimeTrendLoading?: boolean
-  isQuantityTimeTrendError?: boolean
-  isRegularityTimeTrendError?: boolean
-  isReadingSubmissionStatusError?: boolean
-  quantityTimeScaleTab?: PerformanceTimeScale
-  onQuantityTimeScaleTabChange?: (value: PerformanceTimeScale) => void
-  regularityTimeScaleTab?: PerformanceTimeScale
-  onRegularityTimeScaleTabChange?: (value: PerformanceTimeScale) => void
-  screenDateFormat?: string
-  tableDateFormat?: string
-  enableExtendedTimeScales?: boolean
-  errorMessage?: string
-}
+import type { ReadingComplianceWidgetData } from './dashboard-widget-props'
+import {
+  formatContactValue,
+  formatOperatorStatus,
+  formatReadingComplianceTimestamp,
+  getOperatorMappingKey,
+  getReadingAtValue,
+  getReadingComplianceItemKey,
+  getReadingComplianceTimestampValue,
+  isMissingDisplayValue,
+  isSameOperator,
+  mapPumpOperatorDetailsToVillageDetails,
+  mapPumpOperatorSummaryToVillageDetails,
+  mapReadingComplianceItemToVillageDetails,
+} from './reading-compliance-mappers'
 
 const READING_COMPLIANCE_PAGE_SIZE = 50
-const VILLAGE_PERFORMANCE_DATA: EntityPerformance[] = []
 
-const formatReadingComplianceTimestamp = (value?: string | null, dateFormat?: string) => {
-  if (!value) {
-    return 'N/A'
-  }
+const CARD_STYLE = {
+  bg: 'white',
+  borderWidth: '0.5px',
+  borderRadius: '12px',
+  borderColor: 'neutral.200',
+  px: 4,
+  py: 6,
+  h: '430px',
+  minW: 0,
+} as const satisfies BoxProps
 
-  const parsedDate = new Date(value)
-  if (Number.isNaN(parsedDate.getTime())) {
-    return value
-  }
-
-  const year = parsedDate.getFullYear()
-  const month = String(parsedDate.getMonth() + 1).padStart(2, '0')
-  const day = String(parsedDate.getDate()).padStart(2, '0')
-  const datePart = formatIsoDateForDisplay(
-    `${year}-${month}-${day}`,
-    normalizeDateFormat(dateFormat ?? 'DD/MM/YY')
-  )
-  const timeParts = new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).formatToParts(parsedDate)
-  const hour = timeParts.find((part) => part.type === 'hour')?.value ?? ''
-  const minute = timeParts.find((part) => part.type === 'minute')?.value ?? ''
-  const dayPeriod = timeParts.find((part) => part.type === 'dayPeriod')?.value.toLowerCase() ?? ''
-
-  return `${datePart}, ${hour}:${minute}${dayPeriod}`
-}
-
-const getReadingComplianceTimestampValue = (item: {
-  lastSubmissionAt?: string | null
-  readingAt?: string | null
-  readingDate?: string | null
-}) => item.lastSubmissionAt ?? item.readingAt ?? item.readingDate ?? null
-
-const getReadingAtValue = (item: { readingAt?: string | null }) => item.readingAt ?? ''
-
-const formatPercent = (value?: number | null) => {
-  if (typeof value !== 'number' || Number.isNaN(value)) {
-    return 'N/A'
-  }
-
-  return `${value}%`
-}
-
-const formatCount = (value?: number | null) => {
-  if (typeof value !== 'number' || Number.isNaN(value)) {
-    return 'N/A'
-  }
-
-  return String(value)
-}
-
-/**
- * Operator status arrives in two shapes: the detail endpoint serialises the TenantUserStatus enum
- * name ("ACTIVE"), while the by-scheme summary returns its numeric code. Codes are the backend
- * enum's own — INACTIVE(0), ACTIVE(1) — not array positions.
- */
-const TENANT_USER_STATUS_LABELS: Record<number, string> = {
-  0: 'Inactive',
-  1: 'Active',
-}
-
-const STATUS_NAME_LABELS: Record<string, string> = {
-  ACTIVE: 'Active',
-  INACTIVE: 'Inactive',
-}
-
-const formatOperatorStatus = (value?: number | string | null) => {
-  if (typeof value === 'string' && value.trim().length > 0) {
-    const key = value.trim().toUpperCase()
-    return STATUS_NAME_LABELS[key] ?? value.trim()
-  }
-
-  if (typeof value === 'number') {
-    return TENANT_USER_STATUS_LABELS[value] ?? String(value)
-  }
-
-  return 'N/A'
-}
-
-const formatContactValue = (value?: string | null) => {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    return 'N/A'
-  }
-
-  return value.trim()
-}
-
-const getMissedSubmissionCount = (value?: number | string[] | null) => {
-  if (Array.isArray(value)) {
-    return value.length
-  }
-
-  return typeof value === 'number' ? value : null
-}
-
-const isSameOperator = (
-  operator: {
-    id?: number
-    uuid?: string
-    schemeId?: number
-    name?: string
-  },
-  fallback?: VillagePumpOperatorDetails
-) => {
-  if (!fallback) {
-    return false
-  }
-
-  if (typeof operator.schemeId !== 'number' || typeof fallback.schemeId !== 'number') {
-    return false
-  }
-
-  if (operator.schemeId !== fallback.schemeId) {
-    return false
-  }
-
-  if (typeof operator.id === 'number' && typeof fallback.id === 'number') {
-    return operator.id === fallback.id
-  }
-
-  if (operator.uuid && fallback.uuid) {
-    return operator.uuid === fallback.uuid
-  }
-
-  return (
-    Boolean(operator.name?.trim()) &&
-    operator.name?.trim().toLowerCase() === fallback.name.trim().toLowerCase()
-  )
-}
-
-const getOperatorMappingKey = (operator: {
-  id?: number
-  uuid?: string
-  schemeId?: number
-  name?: string
-}) => {
-  if (typeof operator.schemeId === 'number' && typeof operator.id === 'number') {
-    return `${operator.schemeId}-${operator.id}`
-  }
-
-  if (typeof operator.schemeId === 'number' && operator.uuid) {
-    return `${operator.schemeId}-${operator.uuid}`
-  }
-
-  if (typeof operator.id === 'number') {
-    return String(operator.id)
-  }
-
-  if (operator.uuid) {
-    return operator.uuid
-  }
-
-  return operator.name?.trim().toLowerCase().replace(/\s+/g, '-') || 'unknown-operator'
-}
-
-const normalizeSchemeLabel = (value?: string | null) => {
-  const trimmedValue = value?.trim()
-  return trimmedValue ? toCapitalizedWords(trimmedValue) : undefined
-}
-
-const formatStationLocation = (
-  latitude?: number | null,
-  longitude?: number | null,
-  fallback?: string
-) => {
-  if (typeof latitude === 'number' && typeof longitude === 'number') {
-    return `${latitude}, ${longitude}`
-  }
-
-  return fallback || 'N/A'
-}
-
-const mapReadingComplianceItemToVillageDetails = (
-  item: ReadingComplianceItem,
-  fallback?: VillagePumpOperatorDetails,
-  tableDateFormat?: string
-): VillagePumpOperatorDetails => {
-  const matchingFallback = isSameOperator(item, fallback) ? fallback : undefined
-  const missingSubmissionCount =
-    typeof item.missingSubmissionCount === 'number'
-      ? item.missingSubmissionCount
-      : getMissedSubmissionCount(item.missedSubmissionDays)
-  const normalizedSchemeName = normalizeSchemeLabel(item.schemeName)
-
-  return {
-    id: item.id,
-    uuid: item.uuid,
-    mappingKey: getOperatorMappingKey(item),
-    name: item.name?.trim() || matchingFallback?.name || 'N/A',
-    email: item.email,
-    phoneNumber: item.phoneNumber,
-    status: item.status,
-    schemeId: item.schemeId,
-    schemeName: normalizedSchemeName,
-    scheme:
-      normalizedSchemeName && item.schemeId
-        ? `${normalizedSchemeName} / ${item.schemeId}`
-        : matchingFallback?.scheme || 'N/A',
-    stationLocation: matchingFallback?.stationLocation || 'N/A',
-    lastSubmission:
-      getReadingComplianceTimestampValue(item) != null
-        ? formatReadingComplianceTimestamp(
-            getReadingComplianceTimestampValue(item),
-            tableDateFormat
-          )
-        : matchingFallback?.lastSubmission || 'N/A',
-    reportingRate:
-      item.reportingRatePercent != null
-        ? formatPercent(item.reportingRatePercent)
-        : matchingFallback?.reportingRate || 'N/A',
-    missingSubmissionCount:
-      missingSubmissionCount != null
-        ? formatCount(missingSubmissionCount)
-        : matchingFallback?.missingSubmissionCount || 'N/A',
-  }
-}
-
-const mapPumpOperatorSummaryToVillageDetails = (
-  item: PumpOperatorsBySchemeItem['pumpOperators'][number],
-  schemeId: number,
-  schemeName?: string,
-  fallback?: VillagePumpOperatorDetails
-): VillagePumpOperatorDetails => {
-  const normalizedSchemeName = normalizeSchemeLabel(schemeName)
-
-  return {
-    id: item.id,
-    uuid: item.uuid,
-    mappingKey: getOperatorMappingKey({
-      id: item.id,
-      uuid: item.uuid,
-      schemeId,
-      name: item.name,
-    }),
-    name: item.name?.trim() || fallback?.name || 'N/A',
-    email: item.email,
-    phoneNumber: item.phoneNumber,
-    status: item.status,
-    schemeId,
-    schemeName: normalizedSchemeName,
-    scheme:
-      normalizedSchemeName && schemeId
-        ? `${normalizedSchemeName} / ${schemeId}`
-        : fallback?.scheme || 'N/A',
-    stationLocation: fallback?.stationLocation || 'N/A',
-    lastSubmission: fallback?.lastSubmission || 'N/A',
-    reportingRate: fallback?.reportingRate || 'N/A',
-    missingSubmissionCount: fallback?.missingSubmissionCount || 'N/A',
-  }
-}
-
-const mapPumpOperatorDetailsToVillageDetails = (
-  item: {
-    id: number
-    uuid: string
-    name: string
-    email: string
-    phoneNumber: string
-    status: number | string
-    schemeId: number
-    stateSchemeId?: string | null
-    centerSchemeId?: string | null
-    schemeName: string
-    schemeLatitude: number | null
-    schemeLongitude: number | null
-    lastSubmissionAt: string | null
-    firstSubmissionDate: string | null
-    totalDaysSinceFirstSubmission: number | null
-    submittedDays: number
-    reportingRatePercent: number | null
-    missedSubmissionDays: number | null
-    inactiveDays?: number | null
-  },
-  fallback?: VillagePumpOperatorDetails,
-  tableDateFormat?: string
-): VillagePumpOperatorDetails => {
-  const normalizedSchemeName = normalizeSchemeLabel(item.schemeName)
-  const missedSubmissionCount = getMissedSubmissionCount(item.missedSubmissionDays)
-
-  return {
-    id: item.id,
-    uuid: item.uuid,
-    mappingKey: getOperatorMappingKey(item),
-    name: item.name?.trim() || fallback?.name || 'N/A',
-    email: item.email,
-    phoneNumber: item.phoneNumber,
-    status: item.status,
-    schemeId: item.schemeId,
-    stateSchemeId: item.stateSchemeId ?? null,
-    centerSchemeId: item.centerSchemeId ?? null,
-    schemeName: normalizedSchemeName,
-    scheme:
-      normalizedSchemeName && item.schemeId
-        ? `${normalizedSchemeName} / ${item.schemeId}`
-        : fallback?.scheme || 'N/A',
-    schemeLatitude: item.schemeLatitude,
-    schemeLongitude: item.schemeLongitude,
-    lastSubmissionAt: item.lastSubmissionAt,
-    firstSubmissionDate: item.firstSubmissionDate,
-    totalDaysSinceFirstSubmission: item.totalDaysSinceFirstSubmission,
-    submittedDays: item.submittedDays,
-    reportingRatePercent: item.reportingRatePercent,
-    missedSubmissionDays: missedSubmissionCount,
-    stationLocation: formatStationLocation(
-      item.schemeLatitude,
-      item.schemeLongitude,
-      fallback?.stationLocation
-    ),
-    lastSubmission:
-      item.lastSubmissionAt != null
-        ? formatReadingComplianceTimestamp(item.lastSubmissionAt, tableDateFormat)
-        : fallback?.lastSubmission || 'N/A',
-    reportingRate:
-      item.reportingRatePercent != null
-        ? formatPercent(item.reportingRatePercent)
-        : fallback?.reportingRate || 'N/A',
-    missingSubmissionCount:
-      missedSubmissionCount != null
-        ? formatCount(missedSubmissionCount)
-        : fallback?.missingSubmissionCount || 'N/A',
-  }
-}
-
-const getReadingComplianceItemKey = (
-  item: ReadingComplianceItem,
-  index: number,
-  pageIndex?: number
-) =>
-  [
-    item.schemeId ?? 'scheme',
-    item.id,
-    item.readingAt ?? item.lastSubmissionAt ?? 'no-timestamp',
-    item.confirmedReading ?? 'no-reading',
-    pageIndex ?? index,
-  ].join('-')
-
-const isMissingDisplayValue = (value?: string | null) => {
-  const normalized = value?.trim().toLowerCase()
-  return !normalized || normalized === 'n/a'
-}
-
-type ReadingComplianceSectionProps = {
+type ReadingComplianceCardsProps = {
   villagePumpOperatorDetails: VillagePumpOperatorDetails
-  villagePumpOperators: VillagePumpOperatorDetails[]
   tenantCode?: string
-  allSchemeIds?: number[]
+  allSchemeIds: number[]
   startDate?: string
   endDate?: string
   tableDateFormat?: string
 }
 
-function ReadingComplianceSection({
+/** The pump-operator card and the readings table for one tenant's set of schemes. */
+function ReadingComplianceCards({
   villagePumpOperatorDetails,
-  villagePumpOperators,
   tenantCode,
-  allSchemeIds = [],
+  allSchemeIds,
   startDate,
   endDate,
   tableDateFormat,
-}: ReadingComplianceSectionProps) {
+}: ReadingComplianceCardsProps) {
   const { t } = useTranslation('dashboard')
   const glossary = useMemo(() => buildDashboardGlossary(t), [t])
   const [pumpOperatorPage, setPumpOperatorPage] = useState(1)
@@ -474,8 +116,8 @@ function ReadingComplianceSection({
   )
 
   const fallbackPumpOperatorPages = useMemo(
-    () => (villagePumpOperators.length > 0 ? villagePumpOperators : [villagePumpOperatorDetails]),
-    [villagePumpOperatorDetails, villagePumpOperators]
+    () => [villagePumpOperatorDetails],
+    [villagePumpOperatorDetails]
   )
 
   const pumpOperatorApiPages = useMemo(
@@ -824,20 +466,8 @@ function ReadingComplianceSection({
     ) : null
 
   return (
-    <Grid templateColumns={{ base: '1fr', lg: 'repeat(2, 1fr)' }} gap={6} mb={6}>
-      <Box
-        bg="white"
-        borderWidth="0.5px"
-        borderRadius="12px"
-        borderColor="#E4E4E7"
-        pt="24px"
-        pb="24px"
-        pl="16px"
-        pr="16px"
-        h="430px"
-        minW={0}
-        overflow="hidden"
-      >
+    <Grid templateColumns={{ base: '1fr', lg: 'repeat(2, 1fr)' }} gap={6}>
+      <Box {...CARD_STYLE} overflow="hidden">
         <Flex direction="column" h="full">
           <Flex align="center" gap="6px" mb={4}>
             <Text textStyle="bodyText3" fontWeight="400">
@@ -1099,7 +729,7 @@ function ReadingComplianceSection({
           ) : null}
         </Flex>
       </Box>
-      <Box bg="white" borderWidth="1px" borderRadius="lg" px={4} py={6} h="430px" minW={0}>
+      <Box {...CARD_STYLE}>
         <ReadingComplianceTable
           key={activePumpOperatorKey}
           data={hasMeaningfulReadingComplianceRows ? readingComplianceRows : []}
@@ -1121,165 +751,40 @@ function ReadingComplianceSection({
   )
 }
 
-export function VillageDashboardScreen({
-  data,
-  waterSupplyOutagesData,
-  villagePumpOperatorDetails,
-  villagePumpOperators = [],
+/**
+ * The leaf's pump operators beside the readings of one of its schemes. It lays out its own two
+ * columns, so it needs a row to itself.
+ */
+export function ReadingComplianceSection({
+  pumpOperator,
   tenantCode,
   schemeId,
-  allSchemeIds,
+  schemeIds,
   startDate,
   endDate,
-  quantityTimeTrendData = [],
-  regularityTimeTrendData = [],
-  isQuantityTimeTrendLoading = false,
-  isRegularityTimeTrendLoading = false,
-  isQuantityTimeTrendError = false,
-  isRegularityTimeTrendError = false,
-  isReadingSubmissionStatusError = false,
-  quantityTimeScaleTab,
-  onQuantityTimeScaleTabChange,
-  regularityTimeScaleTab,
-  onRegularityTimeScaleTabChange,
-  screenDateFormat,
   tableDateFormat,
-  enableExtendedTimeScales = true,
-  errorMessage = 'Failed to load data. Please reload the page.',
-}: VillageDashboardScreenProps) {
-  const { t } = useTranslation('dashboard')
-  const glossary = useMemo(() => buildDashboardGlossary(t), [t])
-  const showSupplyOutageCharts = shouldShowSupplyOutageCharts()
-  const effectiveAllSchemeIds =
-    allSchemeIds && allSchemeIds.length > 0
-      ? allSchemeIds
+}: ReadingComplianceWidgetData) {
+  const effectiveSchemeIds =
+    schemeIds.length > 0
+      ? schemeIds
       : schemeId != null
         ? [schemeId]
-        : villagePumpOperatorDetails.schemeId != null
-          ? [villagePumpOperatorDetails.schemeId]
+        : pumpOperator.schemeId != null
+          ? [pumpOperator.schemeId]
           : []
-
-  const readingComplianceScopeKey = `${tenantCode ?? 'no-tenant'}:${[...effectiveAllSchemeIds].sort().join(',')}`
+  // Another tenant or set of schemes starts afresh: the picked scheme, the operator page and the
+  // loaded readings all belong to the old one.
+  const scopeKey = `${tenantCode ?? 'no-tenant'}:${[...effectiveSchemeIds].sort().join(',')}`
 
   return (
-    <>
-      <Grid templateColumns="1fr" gap={6} mb={6}>
-        <PerformanceChartCard
-          title={t('performanceCharts.regularity.title', {
-            defaultValue: 'Regularity Performance',
-          })}
-          viewByAriaLabel={t('performanceCharts.regularity.ariaViewByVillage', {
-            defaultValue: 'Village regularity performance view by',
-          })}
-          viewBy="time"
-          onViewByChange={() => undefined}
-          data={VILLAGE_PERFORMANCE_DATA}
-          metric="regularity"
-          timeTrendData={regularityTimeTrendData}
-          isTimeTrendLoading={isRegularityTimeTrendLoading}
-          isTimeTrendError={isRegularityTimeTrendError}
-          entityLabel={t('performanceCharts.viewBy.villages', { defaultValue: 'Villages' })}
-          yAxisLabel={t('performanceCharts.regularity.yAxisLabel', {
-            defaultValue: 'Regularity',
-          })}
-          seriesName={t('performanceCharts.regularity.seriesName', {
-            defaultValue: 'Regularity',
-          })}
-          cardHeight="492px"
-          timeXAxisLabel={t('performanceCharts.viewBy.time', { defaultValue: 'Time' })}
-          isTimeTrendPercent
-          regularityTimeScaleTab={regularityTimeScaleTab}
-          onRegularityTimeScaleTabChange={onRegularityTimeScaleTabChange}
-          dateFormat={screenDateFormat ?? tableDateFormat}
-          enableExtendedTimeScales={enableExtendedTimeScales}
-          hideViewBySelect
-          errorMessage={errorMessage}
-          tooltipContent={glossary.regularityPerformance}
-        />
-        <PerformanceChartCard
-          title={t('performanceCharts.quantity.title', { defaultValue: 'Quantity Performance' })}
-          viewByAriaLabel={t('performanceCharts.quantity.ariaViewByVillage', {
-            defaultValue: 'Village quantity performance view by',
-          })}
-          viewBy="time"
-          onViewByChange={() => undefined}
-          data={VILLAGE_PERFORMANCE_DATA}
-          metric="quantity"
-          timeTrendData={quantityTimeTrendData}
-          isTimeTrendLoading={isQuantityTimeTrendLoading}
-          isTimeTrendError={isQuantityTimeTrendError}
-          entityLabel={t('performanceCharts.viewBy.villages', { defaultValue: 'Villages' })}
-          yAxisLabel={t('performanceCharts.quantity.yAxisLabel', { defaultValue: 'Quantity' })}
-          timeYAxisLabel={t('performanceCharts.quantity.timeYAxisLabel', {
-            defaultValue: 'Quantity (Litres)',
-          })}
-          seriesName={t('performanceCharts.quantity.seriesName', { defaultValue: 'Quantity' })}
-          cardHeight="492px"
-          showAreaLine
-          areaSeriesName={t('performanceCharts.quantity.areaSeriesName', {
-            defaultValue: 'Demand',
-          })}
-          timeXAxisLabel={t('performanceCharts.viewBy.time', { defaultValue: 'Time' })}
-          quantityTimeScaleTab={quantityTimeScaleTab}
-          onQuantityTimeScaleTabChange={onQuantityTimeScaleTabChange}
-          dateFormat={screenDateFormat ?? tableDateFormat}
-          enableExtendedTimeScales={enableExtendedTimeScales}
-          hideViewBySelect
-          errorMessage={errorMessage}
-          tooltipContent={glossary.quantityPerformance}
-        />
-      </Grid>
-      <Grid
-        templateColumns={showSupplyOutageCharts ? { base: '1fr', lg: 'repeat(2, 1fr)' } : '1fr'}
-        gap={6}
-        mb={6}
-      >
-        {/* Supply outage charts temporarily hidden; set SHOW_SUPPLY_OUTAGE_CHARTS to true to restore. */}
-        {showSupplyOutageCharts ? (
-          <Box
-            bg="white"
-            borderWidth="0.5px"
-            borderRadius="12px"
-            borderColor="#E4E4E7"
-            pt="24px"
-            pb="24px"
-            pl="16px"
-            pr="16px"
-            h="492px"
-            w="full"
-            minW={0}
-          >
-            <Text textStyle="bodyText3" fontWeight="400" mb="40px">
-              {t('outageAndSubmissionCharts.titles.supplyOutageReasons', {
-                defaultValue: 'Supply Outage Reasons',
-              })}
-            </Text>
-            <SupplyOutageReasonsChart
-              data={waterSupplyOutagesData}
-              height="400px"
-              tooltipContent={glossary.supplyOutageReasons}
-            />
-          </Box>
-        ) : null}
-        <ReadingSubmissionStatusCard
-          data={data.readingSubmissionStatus}
-          errorMessage={isReadingSubmissionStatusError ? errorMessage : undefined}
-          chartHeight="406px"
-          cardHeight="492px"
-          boxProps={{ w: 'full' }}
-          tooltipContent={glossary.readingSubmissionStatus}
-        />
-      </Grid>
-      <ReadingComplianceSection
-        key={readingComplianceScopeKey}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        villagePumpOperators={villagePumpOperators}
-        tenantCode={tenantCode}
-        allSchemeIds={effectiveAllSchemeIds}
-        startDate={startDate}
-        endDate={endDate}
-        tableDateFormat={tableDateFormat}
-      />
-    </>
+    <ReadingComplianceCards
+      key={scopeKey}
+      villagePumpOperatorDetails={pumpOperator}
+      tenantCode={tenantCode}
+      allSchemeIds={effectiveSchemeIds}
+      startDate={startDate}
+      endDate={endDate}
+      tableDateFormat={tableDateFormat}
+    />
   )
 }

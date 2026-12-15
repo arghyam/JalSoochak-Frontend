@@ -1,4 +1,5 @@
 import type { DashboardLevel } from '../../types'
+import type { DashboardLayoutDocument } from '../../types/dashboard-layout'
 import { analyticsApi } from './analytics-api'
 import { dashboardDataApi } from './dashboard-data-api'
 import { pumpOperatorApi } from './pump-operator-api'
@@ -44,6 +45,8 @@ export type TenantPublicConfig = {
   displayDepartmentMaps?: boolean
   displayDepartmentMapLevels?: boolean[]
   displayMapLgdLevels?: boolean[]
+  /** The tenant's `DASHBOARD_LAYOUT`; `null` when it has none or it can't be read. */
+  dashboardLayout: DashboardLayoutDocument | null
 }
 
 export type LocationHierarchyLevelName = {

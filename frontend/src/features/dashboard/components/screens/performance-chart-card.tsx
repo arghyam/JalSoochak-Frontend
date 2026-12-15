@@ -87,10 +87,9 @@ export function PerformanceChartCard({
   const { t } = useTranslation('dashboard')
   const hasGeographyData = data.length > 0
   const hasTimeData = timeTrendData.length > 0
-  const isSelectDisabled =
-    viewBy === 'geography'
-      ? !hasGeographyData
-      : !hasTimeData && !isTimeTrendLoading && !isTimeTrendAwaitingParams
+  // Disabled only when neither view can draw, so an empty or failed view never traps the user.
+  const canShowTime = hasTimeData || isTimeTrendLoading || isTimeTrendAwaitingParams
+  const isSelectDisabled = !hasGeographyData && !canShowTime
   const timeScaleTab = metric === 'quantity' ? quantityTimeScaleTab : regularityTimeScaleTab
   const onTimeScaleTabChange =
     metric === 'quantity' ? onQuantityTimeScaleTabChange : onRegularityTimeScaleTabChange
@@ -218,12 +217,7 @@ export function PerformanceChartCard({
             <ViewBySelect
               ariaLabel={viewByAriaLabel}
               value={viewBy}
-              onChange={(value) => {
-                if (value === 'time' && onTimeScaleTabChange) {
-                  onTimeScaleTabChange('day')
-                }
-                onViewByChange(value)
-              }}
+              onChange={onViewByChange}
               color={selectColor}
               borderColor={selectBorderColor}
               disabled={isSelectDisabled}

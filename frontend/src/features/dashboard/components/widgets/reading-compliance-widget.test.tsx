@@ -1,41 +1,33 @@
-import React from 'react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '@/test/render-with-providers'
-import type { DashboardData, WaterSupplyOutageData } from '../../types'
-import { VillageDashboardScreen } from './village-dashboard'
+import type { DashboardWidgetData, ReadingComplianceWidgetData } from './dashboard-widget-props'
+import { buildWidgetData } from './__fixtures__/widget-data'
+import { ReadingComplianceWidget } from './reading-compliance-widget'
 
-const mockMonthlyTrendChart = jest.fn((_props: unknown) => (
-  <div data-testid="monthly-trend-chart" />
+type ReadingComplianceTableProps = {
+  onReachEnd?: () => void
+  data?: Array<unknown>
+  dateFormat?: string
+  headerRight?: ReactNode
+}
+
+const mockReadingComplianceTable = jest.fn((props: ReadingComplianceTableProps) => (
+  <div>
+    {props.headerRight ?? null}
+    {props.data?.length ? (
+      <div data-testid="reading-compliance-table" />
+    ) : (
+      <div>No data available</div>
+    )}
+    {props.onReachEnd ? (
+      <button onClick={props.onReachEnd} type="button">
+        Load more compliance
+      </button>
+    ) : null}
+  </div>
 ))
-const mockSupplyOutageReasonsChart = jest.fn((_props: unknown) => (
-  <div data-testid="supply-outage-reasons-chart" />
-))
-const mockReadingSubmissionStatusChart = jest.fn((_props: unknown) => (
-  <div data-testid="reading-submission-status-chart" />
-))
-const mockReadingComplianceTable = jest.fn(
-  (props: {
-    onReachEnd?: () => void
-    data?: Array<unknown>
-    dateFormat?: string
-    headerRight?: React.ReactNode
-  }) => (
-    <div>
-      {props.headerRight ?? null}
-      {props.data?.length ? (
-        <div data-testid="reading-compliance-table" />
-      ) : (
-        <div>No data available</div>
-      )}
-      {props.onReachEnd ? (
-        <button onClick={props.onReachEnd} type="button">
-          Load more compliance
-        </button>
-      ) : null}
-    </div>
-  )
-)
 let mockUseQueriesData: Array<{ data: unknown }> = []
 const mockUsePumpOperatorDetailsQuery = jest.fn<(options: unknown) => { data: unknown }>(
   (_options: unknown) => ({ data: undefined })
@@ -44,22 +36,9 @@ const mockUseReadingComplianceQuery = jest.fn<
   (options: unknown) => { data: unknown; isFetching?: boolean }
 >((_options: unknown) => ({ data: undefined, isFetching: false }))
 
-jest.mock('../charts', () => ({
-  MonthlyTrendChart: (props: unknown) => mockMonthlyTrendChart(props),
-  SupplyOutageReasonsChart: (props: unknown) => mockSupplyOutageReasonsChart(props),
-  ReadingSubmissionStatusChart: (props: unknown) => mockReadingSubmissionStatusChart(props),
-}))
-
 jest.mock('../tables', () => ({
   ReadingComplianceTable: (props: unknown) =>
-    mockReadingComplianceTable(
-      props as {
-        onReachEnd?: () => void
-        data?: Array<unknown>
-        dateFormat?: string
-        headerRight?: React.ReactNode
-      }
-    ),
+    mockReadingComplianceTable(props as ReadingComplianceTableProps),
 }))
 
 jest.mock('@tanstack/react-query', () => ({
@@ -75,40 +54,6 @@ jest.mock('../../services/query/use-reading-compliance-query', () => ({
   useReadingComplianceQuery: (options: unknown) => mockUseReadingComplianceQuery(options),
 }))
 
-const data: DashboardData = {
-  level: 'village',
-  kpis: {
-    totalSchemes: 1,
-    totalRuralHouseholds: 1,
-    functionalTapConnections: 1,
-  },
-  mapData: [],
-  demandSupply: [
-    { period: 'FY20', demand: 60, supply: 67 },
-    { period: 'FY21', demand: 82, supply: 74 },
-    { period: 'FY22', demand: 99, supply: 109 },
-  ],
-  readingSubmissionStatus: [{ label: 'Complaint Submission', value: 62 }],
-  readingCompliance: [],
-  pumpOperators: [],
-  waterSupplyOutages: [],
-  topPerformers: [],
-  worstPerformers: [],
-  regularityData: [],
-  continuityData: [],
-}
-
-const waterSupplyOutagesData: WaterSupplyOutageData[] = [
-  {
-    label: 'Village 1',
-    electricityFailure: 1,
-    pipelineLeak: 2,
-    pumpFailure: 3,
-    valveIssue: 4,
-    sourceDrying: 5,
-  },
-]
-
 const villagePumpOperatorDetails = {
   id: 4,
   schemeId: 3,
@@ -121,24 +66,6 @@ const villagePumpOperatorDetails = {
   missingSubmissionCount: '3',
   inactiveDays: '2',
 }
-
-const villagePumpOperators = [
-  {
-    ...villagePumpOperatorDetails,
-    name: 'Ajay Yadav',
-    lastSubmission: '11-02-24, 1:00pm',
-  },
-  {
-    ...villagePumpOperatorDetails,
-    name: 'Vikram Singh',
-    lastSubmission: '13-02-24, 10:30am',
-  },
-  {
-    ...villagePumpOperatorDetails,
-    name: 'Neha Kumari',
-    lastSubmission: '17-02-24, 3:45pm',
-  },
-]
 
 const secondVillagePumpOperatorDetails = {
   id: 7,
@@ -154,78 +81,36 @@ const secondVillagePumpOperatorDetails = {
   inactiveDays: 'N/A',
 }
 
-const quantityTimeTrendData = [
-  { period: '12 Mar', value: 87 },
-  { period: '13 Mar', value: 91 },
-]
-
-const regularityTimeTrendData = [
-  { period: '12 Mar', value: 65 },
-  { period: '13 Mar', value: 72 },
-]
-
-function renderVillageDashboard(
-  villagePhotoEvidenceRows: DashboardData['readingCompliance'] = [
-    {
-      id: 'pe-1',
-      name: 'Vikash',
-      village: 'Asaihpura',
-      lastSubmission: '09-08-2025, 3:00pm',
-      readingAt: '09-08-2025, 3:00pm',
-      readingValue: '017848',
-    },
-    {
-      id: 'pe-2',
-      name: 'Arjun',
-      village: 'Bhedoura',
-      lastSubmission: '11-02-2025, 1:00pm',
-      readingAt: '11-02-2025, 1:00pm',
-      readingValue: '026537',
-    },
-    {
-      id: 'pe-3',
-      name: 'Shashwat',
-      village: 'Bispur',
-      lastSubmission: '03-19-2025, 9:00am',
-      readingAt: '03-19-2025, 9:00am',
-      readingValue: '034982',
-    },
-  ],
-  operatorPages = villagePumpOperators,
-  {
-    isQuantityTimeTrendLoading = false,
-    isRegularityTimeTrendLoading = false,
-    tableDateFormat,
-  }: {
-    isQuantityTimeTrendLoading?: boolean
-    isRegularityTimeTrendLoading?: boolean
-    tableDateFormat?: string
-  } = {}
-) {
-  return renderWithProviders(
-    <VillageDashboardScreen
-      data={data}
-      villagePhotoEvidenceRows={villagePhotoEvidenceRows}
-      waterSupplyOutagesData={waterSupplyOutagesData}
-      villagePumpOperatorDetails={villagePumpOperatorDetails}
-      villagePumpOperators={operatorPages}
-      tenantCode="as"
-      schemeId={3}
-      allSchemeIds={[3]}
-      quantityTimeTrendData={quantityTimeTrendData}
-      regularityTimeTrendData={regularityTimeTrendData}
-      isQuantityTimeTrendLoading={isQuantityTimeTrendLoading}
-      isRegularityTimeTrendLoading={isRegularityTimeTrendLoading}
-      tableDateFormat={tableDateFormat}
-    />
-  )
+const LEAF_READING_COMPLIANCE: ReadingComplianceWidgetData = {
+  pumpOperator: villagePumpOperatorDetails,
+  tenantCode: 'as',
+  schemeId: 3,
+  schemeIds: [3],
 }
 
-describe('VillageDashboardScreen', () => {
+const withReadingCompliance = (
+  readingCompliance: Partial<ReadingComplianceWidgetData>
+): DashboardWidgetData => ({
+  ...buildWidgetData(),
+  readingCompliance: { ...LEAF_READING_COMPLIANCE, ...readingCompliance },
+})
+
+const widgetFor = (readingCompliance: Partial<ReadingComplianceWidgetData> = {}) => (
+  <ReadingComplianceWidget
+    level="LGD_5"
+    options={{}}
+    data={withReadingCompliance(readingCompliance)}
+  />
+)
+
+const renderWidget = (readingCompliance: Partial<ReadingComplianceWidgetData> = {}) =>
+  renderWithProviders(widgetFor(readingCompliance))
+
+const lastComplianceRows = () =>
+  (mockReadingComplianceTable.mock.calls.at(-1)?.[0] as { data: Array<{ name: string }> }).data
+
+describe('ReadingComplianceWidget', () => {
   beforeEach(() => {
-    mockMonthlyTrendChart.mockClear()
-    mockSupplyOutageReasonsChart.mockClear()
-    mockReadingSubmissionStatusChart.mockClear()
     mockReadingComplianceTable.mockClear()
     mockUseQueriesData = []
     mockUsePumpOperatorDetailsQuery.mockReset()
@@ -234,21 +119,67 @@ describe('VillageDashboardScreen', () => {
     mockUseReadingComplianceQuery.mockReturnValue({ data: undefined, isFetching: false })
   })
 
-  it('renders quantity and regularity using monthly trend charts', () => {
-    renderVillageDashboard()
+  it('draws the pump operator card beside the readings, in a row the layout owns', () => {
+    renderWidget()
 
-    const trendCalls = mockMonthlyTrendChart.mock.calls as Array<[Record<string, unknown>]>
-    expect(trendCalls.length).toBeGreaterThanOrEqual(2)
-    const trendProps = trendCalls.map(([props]) => props)
-    const quantityTrend = trendProps.find((props) => props.seriesName === 'Quantity')
-    const regularityTrend = trendProps.find((props) => props.seriesName === 'Regularity')
-    expect(quantityTrend?.isPercent).toBeFalsy()
-    expect(quantityTrend?.yAxisLabel).toBe('Quantity (Litres)')
-    expect(regularityTrend?.isPercent).toBe(true)
-
-    expect(screen.getByTestId('supply-outage-reasons-chart')).toBeTruthy()
-    expect(screen.getByTestId('reading-submission-status-chart')).toBeTruthy()
+    expect(screen.getByText('Pump Operator Details')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Pump operator details info' })).toBeTruthy()
     expect(screen.getByTestId('reading-compliance-table')).toBeTruthy()
+    expect(screen.queryByTestId('dashboard-row')).toBeNull()
+  })
+
+  it.each<[string, Partial<ReadingComplianceWidgetData>, number]>([
+    ['the picked scheme', { schemeId: 9, schemeIds: [] }, 9],
+    ["the placeholder operator's scheme", { schemeId: undefined, schemeIds: [] }, 3],
+  ])('reads the readings of %s when the leaf lists no schemes', (_case, overrides, schemeId) => {
+    renderWidget(overrides)
+
+    expect(mockUseReadingComplianceQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ scheme_id: schemeId }) })
+    )
+  })
+
+  it('pages through the scheme operators with previous/next and page buttons', () => {
+    mockUseQueriesData = [
+      {
+        data: {
+          status: 200,
+          message: 'Pump operators retrieved',
+          data: [
+            {
+              schemeId: 3,
+              schemeName: 'Rural Water Supply 001',
+              pumpOperators: [
+                { id: 4, uuid: 'uuid-1', name: 'Ajay Yadav', phoneNumber: '910000000001' },
+                { id: 5, uuid: 'uuid-2', name: 'Vikram Singh', phoneNumber: '910000000002' },
+                { id: 6, uuid: 'uuid-3', name: 'Neha Kumari', phoneNumber: '910000000003' },
+              ],
+            },
+          ],
+        },
+      },
+    ]
+
+    renderWidget()
+
+    expect(screen.getByText('Ajay Yadav')).toBeTruthy()
+    expect(screen.getByText('910000000001')).toBeTruthy()
+    expect(lastComplianceRows()).toEqual([expect.objectContaining({ name: 'Ajay Yadav' })])
+    const previousButton = screen.getByRole('button', { name: 'Previous' })
+    expect((previousButton as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: '2' }))
+    expect(screen.getByText('Vikram Singh')).toBeTruthy()
+    expect(screen.getByText('910000000002')).toBeTruthy()
+    expect(lastComplianceRows()).toEqual([expect.objectContaining({ name: 'Vikram Singh' })])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('Neha Kumari')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(screen.getByText('Vikram Singh')).toBeTruthy()
   })
 
   it('passes tableDateFormat to reading compliance and formats village timestamps accordingly', () => {
@@ -272,9 +203,7 @@ describe('VillageDashboardScreen', () => {
       },
     })
 
-    renderVillageDashboard([], [villagePumpOperatorDetails], {
-      tableDateFormat: 'MM/DD/YYYY',
-    })
+    renderWidget({ tableDateFormat: 'MM/DD/YYYY' })
 
     const complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
       dateFormat?: string
@@ -286,228 +215,26 @@ describe('VillageDashboardScreen', () => {
     expect(screen.getByText('03/17/2026, 3:06pm')).toBeTruthy()
   })
 
-  it('prefers analytics trend props over legacy demandSupply data for village charts', () => {
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={data.readingCompliance}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        villagePumpOperators={villagePumpOperators}
-        tenantCode="as"
-        schemeId={3}
-        quantityTimeTrendData={quantityTimeTrendData}
-        regularityTimeTrendData={regularityTimeTrendData}
-      />
-    )
-
-    const trendCalls = mockMonthlyTrendChart.mock.calls as Array<[Record<string, unknown>]>
-    expect(trendCalls.length).toBeGreaterThanOrEqual(2)
-    const trendProps = trendCalls.map(([props]) => props)
-    const quantityTrend = trendProps.find((props) => props.seriesName === 'Quantity')
-    const regularityTrend = trendProps.find((props) => props.seriesName === 'Regularity')
-    expect(quantityTrend?.data).toEqual([
-      expect.objectContaining({ period: '12 Mar', value: 87 }),
-      expect.objectContaining({ period: '13 Mar', value: 91 }),
-    ])
-    expect(regularityTrend?.data).toEqual([
-      expect.objectContaining({ period: '12 Mar', value: 65 }),
-      expect.objectContaining({ period: '13 Mar', value: 72 }),
-    ])
-  })
-
-  it('shows time scale controls for village quantity and regularity charts', () => {
-    const onQuantityTimeScaleTabChange = jest.fn()
-    const onRegularityTimeScaleTabChange = jest.fn()
-
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={data.readingCompliance}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        villagePumpOperators={villagePumpOperators}
-        tenantCode="as"
-        schemeId={3}
-        quantityTimeTrendData={quantityTimeTrendData}
-        regularityTimeTrendData={regularityTimeTrendData}
-        quantityTimeScaleTab="day"
-        onQuantityTimeScaleTabChange={onQuantityTimeScaleTabChange}
-        regularityTimeScaleTab="day"
-        onRegularityTimeScaleTabChange={onRegularityTimeScaleTabChange}
-        enableExtendedTimeScales
-      />
-    )
-
-    expect(screen.getAllByText('D')).toHaveLength(2)
-    expect(screen.getAllByText('W')).toHaveLength(2)
-    expect(screen.getAllByText('M')).toHaveLength(2)
-    expect(screen.getAllByText('Q')).toHaveLength(2)
-    expect(screen.getAllByText('Y')).toHaveLength(2)
-    expect(
-      screen.queryByRole('button', { name: 'Village regularity performance view by' })
-    ).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'Village quantity performance view by' })
-    ).toBeNull()
-
-    fireEvent.click(screen.getAllByText('Q')[0])
-    fireEvent.click(screen.getAllByText('Y')[1])
-
-    expect(onRegularityTimeScaleTabChange).toHaveBeenCalledWith('quarter')
-    expect(onQuantityTimeScaleTabChange).toHaveBeenCalledWith('year')
-  })
-
-  it('shows empty chart states when analytics trend props are absent', () => {
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={data.readingCompliance}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        villagePumpOperators={villagePumpOperators}
-        tenantCode="as"
-        schemeId={3}
-      />
-    )
-
-    expect(mockMonthlyTrendChart).not.toHaveBeenCalled()
-    expect(screen.getAllByText('No data available')).toHaveLength(2)
-  })
-
-  it('shows loading spinners instead of monthly trend charts while both trends are loading', () => {
-    renderVillageDashboard(undefined, undefined, {
-      isQuantityTimeTrendLoading: true,
-      isRegularityTimeTrendLoading: true,
-    })
-
-    expect(mockMonthlyTrendChart).not.toHaveBeenCalled()
-    expect(screen.getAllByText('Loading...')).toHaveLength(2)
-  })
-
-  it('shows quantity loading state while regularity still renders chart data', () => {
-    renderVillageDashboard(undefined, undefined, {
-      isQuantityTimeTrendLoading: true,
-    })
-
-    const trendCalls = mockMonthlyTrendChart.mock.calls as Array<[Record<string, unknown>]>
-    expect(trendCalls).toHaveLength(1)
-    expect(trendCalls[0]?.[0].seriesName).toBe('Regularity')
-    expect(screen.getByText('Loading...')).toBeTruthy()
-  })
-
-  it('shows regularity loading state while quantity still renders chart data', () => {
-    renderVillageDashboard(undefined, undefined, {
-      isRegularityTimeTrendLoading: true,
-    })
-
-    const trendCalls = mockMonthlyTrendChart.mock.calls as Array<[Record<string, unknown>]>
-    expect(trendCalls).toHaveLength(1)
-    expect(trendCalls[0]?.[0].seriesName).toBe('Quantity')
-    expect(screen.getByText('Loading...')).toBeTruthy()
-  })
-
-  it('paginates pump operator details with previous/next and page buttons', () => {
-    renderVillageDashboard()
-
-    expect(screen.getByText('Ajay Yadav')).toBeTruthy()
-    expect(screen.getByText('11-02-24, 1:00pm')).toBeTruthy()
-    let complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
-      data: Array<{ name: string }>
-    }
-    expect(complianceProps.data).toEqual([
-      {
-        id: 'operator-3-4',
-        name: 'Ajay Yadav',
-        village: 'N/A',
-        lastSubmission: '11-02-24, 1:00pm',
-        readingAt: '11-02-24, 1:00pm',
-        readingValue: 'N/A',
-      },
-    ])
-
-    const previousButton = screen.getByRole('button', { name: 'Previous' })
-    const nextButton = screen.getByRole('button', { name: 'Next' })
-    expect((previousButton as HTMLButtonElement).disabled).toBe(true)
-    expect((nextButton as HTMLButtonElement).disabled).toBe(false)
-
-    fireEvent.click(screen.getByRole('button', { name: '2' }))
-    expect(screen.getByText('Vikram Singh')).toBeTruthy()
-    expect(screen.getByText('13-02-24, 10:30am')).toBeTruthy()
-    complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
-      data: Array<{ name: string }>
-    }
-    expect(complianceProps.data).toEqual([
-      {
-        id: 'operator-3-4',
-        name: 'Vikram Singh',
-        village: 'N/A',
-        lastSubmission: '13-02-24, 10:30am',
-        readingAt: '13-02-24, 10:30am',
-        readingValue: 'N/A',
-      },
-    ])
-
-    fireEvent.click(nextButton)
-    expect(screen.getByText('Neha Kumari')).toBeTruthy()
-    expect(screen.getByText('17-02-24, 3:45pm')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
-    expect(screen.getByText('Vikram Singh')).toBeTruthy()
-  })
-
   it('hides pagination controls when only one operator row exists', () => {
-    renderVillageDashboard(
-      [
-        {
-          id: 'pe-1',
-          name: 'Vikash',
-          village: 'Asaihpura',
-          lastSubmission: '09-08-2025, 3:00pm',
-          readingAt: '09-08-2025, 3:00pm',
-          readingValue: '017848',
-        },
-      ],
-      [villagePumpOperatorDetails]
-    )
+    renderWidget()
 
     expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
   })
 
   it('shows no data available when pump operator details and compliance rows are all N/A', () => {
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={data.readingCompliance}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={{
-          name: 'N/A',
-          scheme: 'N/A',
-          stationLocation: 'N/A',
-          lastSubmission: 'N/A',
-          reportingRate: 'N/A',
-          missingSubmissionCount: 'N/A',
-          inactiveDays: 'N/A',
-        }}
-        villagePumpOperators={[
-          {
-            name: 'N/A',
-            scheme: 'N/A',
-            stationLocation: 'N/A',
-            lastSubmission: 'N/A',
-            reportingRate: 'N/A',
-            missingSubmissionCount: 'N/A',
-            inactiveDays: 'N/A',
-          },
-        ]}
-        tenantCode="as"
-        schemeId={3}
-        quantityTimeTrendData={quantityTimeTrendData}
-        regularityTimeTrendData={regularityTimeTrendData}
-      />
-    )
+    renderWidget({
+      pumpOperator: {
+        name: 'N/A',
+        scheme: 'N/A',
+        stationLocation: 'N/A',
+        lastSubmission: 'N/A',
+        reportingRate: 'N/A',
+        missingSubmissionCount: 'N/A',
+        inactiveDays: 'N/A',
+      },
+      schemeIds: [],
+    })
 
     expect(screen.getAllByText('No data available').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('Pump Operator Details')).toBeTruthy()
@@ -517,7 +244,7 @@ describe('VillageDashboardScreen', () => {
   })
 
   it('renders state scheme id and center scheme id rows without station location', () => {
-    renderVillageDashboard()
+    renderWidget()
 
     expect(screen.getByText('State Scheme ID')).toBeTruthy()
     expect(screen.getByText('Center Scheme ID')).toBeTruthy()
@@ -555,7 +282,7 @@ describe('VillageDashboardScreen', () => {
       },
     ]
 
-    renderVillageDashboard()
+    renderWidget()
 
     expect(screen.getByText('Phone number')).toBeTruthy()
     expect(screen.getByText('910000000001')).toBeTruthy()
@@ -595,7 +322,7 @@ describe('VillageDashboardScreen', () => {
       },
     ]
 
-    renderVillageDashboard()
+    renderWidget()
 
     expect(screen.getByText('Inactive')).toBeTruthy()
     expect(screen.queryByText('0')).toBeNull()
@@ -627,7 +354,7 @@ describe('VillageDashboardScreen', () => {
       },
     })
 
-    renderVillageDashboard()
+    renderWidget()
 
     expect(screen.getByText('Active')).toBeTruthy()
   })
@@ -662,7 +389,7 @@ describe('VillageDashboardScreen', () => {
       },
     })
 
-    renderVillageDashboard()
+    renderWidget()
 
     const complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
       data: Array<{ id: string; name: string; readingValue: string }>
@@ -746,7 +473,7 @@ describe('VillageDashboardScreen', () => {
       return { data: undefined }
     })
 
-    renderVillageDashboard([], [villagePumpOperatorDetails])
+    renderWidget()
 
     // Verify initial state: scheme-level compliance rows shown
     let complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
@@ -808,17 +535,11 @@ describe('VillageDashboardScreen', () => {
       isFetching: false,
     })
 
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={[]}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={secondVillagePumpOperatorDetails}
-        villagePumpOperators={[secondVillagePumpOperatorDetails]}
-        tenantCode="as"
-        schemeId={1461}
-      />
-    )
+    renderWidget({
+      pumpOperator: secondVillagePumpOperatorDetails,
+      schemeId: 1461,
+      schemeIds: [],
+    })
 
     await waitFor(() => {
       expect(screen.getByText('Bampara Pwss')).toBeTruthy()
@@ -897,7 +618,7 @@ describe('VillageDashboardScreen', () => {
       return { data: undefined }
     })
 
-    renderVillageDashboard([], [villagePumpOperatorDetails])
+    renderWidget()
 
     // Compliance is fetched with scheme_id only — no pump_operator_id
     expect(mockUseReadingComplianceQuery).toHaveBeenCalledWith(
@@ -941,7 +662,7 @@ describe('VillageDashboardScreen', () => {
     ])
   })
 
-  it('clears old operator compliance rows when the village props change without a refresh', () => {
+  it('clears old compliance rows when the leaf moves to other schemes without a refresh', () => {
     mockUseReadingComplianceQuery.mockImplementation((options) => {
       const params = (options as { params?: { scheme_id?: number } | null }).params
 
@@ -992,17 +713,7 @@ describe('VillageDashboardScreen', () => {
       return { data: undefined }
     })
 
-    const view = renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={[]}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        villagePumpOperators={[villagePumpOperatorDetails]}
-        tenantCode="as"
-        schemeId={3}
-      />
-    )
+    const view = renderWidget({ schemeIds: [] })
 
     let complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
       data: Array<{ name: string; readingValue: string }>
@@ -1019,15 +730,7 @@ describe('VillageDashboardScreen', () => {
     ])
 
     view.rerender(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={[]}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={secondVillagePumpOperatorDetails}
-        villagePumpOperators={[secondVillagePumpOperatorDetails]}
-        tenantCode="as"
-        schemeId={9}
-      />
+      widgetFor({ pumpOperator: secondVillagePumpOperatorDetails, schemeId: 9, schemeIds: [] })
     )
 
     complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
@@ -1112,16 +815,7 @@ describe('VillageDashboardScreen', () => {
       return { data: undefined }
     })
 
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={[]}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        tenantCode="as"
-        allSchemeIds={[3]}
-      />
-    )
+    renderWidget({ schemeId: undefined, schemeIds: [3] })
 
     // Compliance params must use scheme_id only — no pump_operator_id
     expect(mockUseReadingComplianceQuery).toHaveBeenCalledWith({
@@ -1244,17 +938,7 @@ describe('VillageDashboardScreen', () => {
       return { data: undefined }
     })
 
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={[]}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        tenantCode="as"
-        schemeId={3}
-        allSchemeIds={[3, 8]}
-      />
-    )
+    renderWidget({ schemeIds: [3, 8] })
 
     // Default: scheme 3 shown
     expect(screen.getAllByText('Corramore Pwss (Point-Iii) 18294').length).toBeGreaterThan(0)
@@ -1312,7 +996,7 @@ describe('VillageDashboardScreen', () => {
       },
     })
 
-    renderVillageDashboard([], [villagePumpOperatorDetails])
+    renderWidget()
 
     expect(screen.getByText('9')).toBeTruthy()
   })
@@ -1381,17 +1065,7 @@ describe('VillageDashboardScreen', () => {
       return { data: undefined }
     })
 
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        villagePhotoEvidenceRows={[]}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        tenantCode="as"
-        schemeId={4500}
-        allSchemeIds={[4500]}
-      />
-    )
+    renderWidget({ schemeId: 4500, schemeIds: [4500] })
 
     let complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
       data: Array<{ name: string; readingValue: string }>
@@ -1497,7 +1171,7 @@ describe('VillageDashboardScreen', () => {
       }
     })
 
-    renderVillageDashboard([], [villagePumpOperatorDetails])
+    renderWidget()
 
     fireEvent.click(screen.getByRole('button', { name: 'Load more compliance' }))
 
@@ -1521,15 +1195,7 @@ describe('VillageDashboardScreen', () => {
   })
 
   it('passes fillHeight to reading compliance so the empty state stays centered', () => {
-    renderWithProviders(
-      <VillageDashboardScreen
-        data={data}
-        waterSupplyOutagesData={waterSupplyOutagesData}
-        villagePumpOperatorDetails={villagePumpOperatorDetails}
-        villagePumpOperators={villagePumpOperators}
-        villagePhotoEvidenceRows={[]}
-      />
-    )
+    renderWidget({ tenantCode: undefined, schemeId: undefined, schemeIds: [] })
 
     const complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
       fillHeight?: boolean
@@ -1619,7 +1285,7 @@ describe('VillageDashboardScreen', () => {
       }
     })
 
-    renderVillageDashboard([], [villagePumpOperatorDetails])
+    renderWidget()
 
     fireEvent.click(screen.getByRole('button', { name: 'Load more compliance' }))
     fireEvent.click(screen.getByRole('button', { name: 'Load more compliance' }))

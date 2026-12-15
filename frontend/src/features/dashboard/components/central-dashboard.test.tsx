@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, screen } from '@testing-library/react'
 import { renderWithProviders } from '@/test/render-with-providers'
+import type { ComponentProps } from 'react'
 import type { DashboardData } from '../types'
+import type { DashboardLayoutDocument } from '../types/dashboard-layout'
+import type { DashboardLayoutRenderer } from './layout/dashboard-layout-renderer'
 import { CentralDashboard } from './central-dashboard'
 import { useDashboardData } from '../hooks/use-dashboard-data'
 import { useLocationSearchQuery } from '../services/query/use-location-search-query'
@@ -30,6 +33,9 @@ import { useWaterQuantityPeriodicQuery } from '../services/query/use-water-quant
 import { useWaterQuantityRegionWiseQuery } from '../services/query/use-water-quantity-region-wise-query'
 import { useTenantBoundariesQuery } from '../services/query/use-tenant-boundaries-query'
 import { useTenantBoundaryGeoJsonQuery } from '../services/query/use-tenant-boundary-geojson-query'
+import { normalizeDashboardLayout } from '../services/api/normalizers/dashboard-layout-normalizer'
+import { DEFAULT_LAYOUTS } from '../utils/dashboard-layout/default-layouts'
+import withOutageChartsLayout from '../utils/dashboard-layout/__fixtures__/with-outage-charts-layout.json'
 import { getPreviousPeriodRange } from '../utils/formulas'
 import { getCurrentIsoDate } from '../utils/central-dashboard-helpers'
 import { stateSlugToCode } from '@/shared/constants/states'
@@ -39,7 +45,8 @@ const mockUseParams = jest.fn(() => ({}))
 const mockUseSearchParams = jest.fn(() => [new URLSearchParams(), jest.fn()])
 const mockUseLocation = jest.fn(() => ({ pathname: '/', search: '', hash: '', state: null }))
 const mockDashboardFilters = jest.fn((_props: unknown) => <div data-testid="dashboard-filters" />)
-const mockDashboardBody = jest.fn((_props: unknown) => <div data-testid="dashboard-body" />)
+type DashboardLayoutRendererProps = ComponentProps<typeof DashboardLayoutRenderer>
+const mockDashboardLayoutRenderer = jest.fn((_props: DashboardLayoutRendererProps) => undefined)
 const mockIndiaMapChart = jest.fn((_props: unknown) => <div data-testid="india-map-chart" />)
 const mockOverallPerformanceTable = jest.fn((_props: unknown) => (
   <div data-testid="overall-performance-table" />
@@ -51,10 +58,13 @@ const getLatestDashboardFilterProps = <T extends object>() => {
   return calls[calls.length - 1]?.[0] as T
 }
 
-const getLatestDashboardBodyProps = <T extends object>() => {
-  const calls = mockDashboardBody.mock.calls as unknown[][]
-  return calls[calls.length - 1]?.[0] as T
+const getLatestLayoutProps = (): DashboardLayoutRendererProps => {
+  const props = mockDashboardLayoutRenderer.mock.calls.at(-1)?.[0]
+  if (!props) throw new Error('The dashboard layout was not drawn')
+  return props
 }
+
+const getLatestWidgetData = () => getLatestLayoutProps().data
 
 const getLatestIndiaMapChartProps = <T extends object>() => {
   const calls = mockIndiaMapChart.mock.calls as unknown[][]
@@ -211,15 +221,12 @@ jest.mock('../hooks/use-central-dashboard-tenant-config', () => ({
           displayDepartmentMaps?: boolean
           displayDepartmentMapLevels?: boolean[]
           displayMapLgdLevels?: boolean[]
+          dashboardLayout?: DashboardLayoutDocument | null
         } | null
-        isLoading?: boolean
-        isFetching?: boolean
+        isPending?: boolean
       }
-      const {
-        data: tenantPublicConfig,
-        isLoading = false,
-        isFetching = false,
-      } = tenantPublicConfigResult
+      const { data: tenantPublicConfig, isPending = false } = tenantPublicConfigResult
+      const hasResolvedTenantPublicConfig = !selectedTenant?.tenantId || !isPending
       const shouldShowDepartmentMaps = tenantPublicConfig?.displayDepartmentMaps !== false
       const lgdMapLevelVisibility = tenantPublicConfig?.displayMapLgdLevels ?? [
         true,
@@ -264,11 +271,12 @@ jest.mock('../hooks/use-central-dashboard-tenant-config', () => ({
         criticalSchemeStatusAfterDays: 5,
         defaultAverageMembersPerHousehold: 5,
         defaultWaterNormLitersPerPersonPerDay: 55,
+        hasResolvedTenantPublicConfig,
         litersPerPersonPerDay: tenantPublicConfig?.waterNorm || 55,
         screenDateFormat: tenantPublicConfig?.dateFormatScreen?.dateFormat ?? 'DD/MM/YYYY',
         selectedTenant,
         shouldFetchTenantBoundaryGeoJson:
-          (!selectedTenant?.tenantId || (!isLoading && !isFetching)) &&
+          hasResolvedTenantPublicConfig &&
           shouldShowDepartmentMaps &&
           shouldShowMapAlongsidePerformance,
         shouldShowMapAlongsidePerformance,
@@ -307,9 +315,38 @@ jest.mock('./charts', () => ({
   IndiaMapChart: (props: unknown) => mockIndiaMapChart(props),
 }))
 
-jest.mock('./screens/dashboard-body', () => ({
-  DashboardBody: (props: unknown) => mockDashboardBody(props),
-}))
+// Pass-through spy: the layout draws for real; its props give the widget data.
+jest.mock('./layout/dashboard-layout-renderer', () => {
+  const actual = jest.requireActual<typeof import('./layout/dashboard-layout-renderer')>(
+    './layout/dashboard-layout-renderer'
+  )
+  return {
+    DashboardLayoutRenderer: (props: DashboardLayoutRendererProps) => {
+      mockDashboardLayoutRenderer(props)
+      return <actual.DashboardLayoutRenderer {...props} />
+    },
+  }
+})
+
+// The KPI tiles and the map draw for real; every other widget is a stub named after its type.
+jest.mock('./widgets/widget-registry', () => {
+  const actual = jest.requireActual<typeof import('./widgets/widget-registry')>(
+    './widgets/widget-registry'
+  )
+  const stubs = Object.fromEntries(
+    Object.keys(actual.WIDGET_REGISTRY).map((type) => [
+      type,
+      () => <div data-testid={`widget-${type}`} />,
+    ])
+  )
+  return {
+    WIDGET_REGISTRY: {
+      ...stubs,
+      KPI_SUMMARY: actual.WIDGET_REGISTRY.KPI_SUMMARY,
+      MAP_PERFORMANCE: actual.WIDGET_REGISTRY.MAP_PERFORMANCE,
+    },
+  }
+})
 
 jest.mock('./tables', () => ({
   OverallPerformanceTable: (props: unknown) => mockOverallPerformanceTable(props),
@@ -371,7 +408,7 @@ describe('CentralDashboard', () => {
     mockUseSearchParams.mockReset()
     mockUseLocation.mockReset()
     mockDashboardFilters.mockClear()
-    mockDashboardBody.mockClear()
+    mockDashboardLayoutRenderer.mockClear()
     mockIndiaMapChart.mockClear()
     mockOverallPerformanceTable.mockClear()
     mockKPICard.mockClear()
@@ -607,9 +644,7 @@ describe('CentralDashboard', () => {
     expect(
       getLatestDashboardFilterProps<{ durationDateFormat?: string }>().durationDateFormat
     ).toBe('DD/MM/YYYY')
-    expect(getLatestDashboardBodyProps<{ tableDateFormat?: string }>().tableDateFormat).toBe(
-      'MM/DD/YYYY'
-    )
+    expect(getLatestWidgetData().readingCompliance.tableDateFormat).toBe('MM/DD/YYYY')
   })
 
   it('computes previous national dashboard analytics from the active selected duration', () => {
@@ -761,7 +796,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -824,7 +859,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -884,7 +919,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -952,7 +987,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
     expect(useSchemePerformanceQuery).toHaveBeenCalledWith({
       params: {
@@ -1038,7 +1073,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
     expect(useSchemePerformanceQuery).toHaveBeenCalledWith({
       params: {
@@ -1302,15 +1337,7 @@ describe('CentralDashboard', () => {
       enabled: false,
     })
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      isStateSelected: boolean
-      isDistrictSelected: boolean
-      isBlockSelected: boolean
-    }>()
-
-    expect(dashboardBodyProps.isStateSelected).toBe(true)
-    expect(dashboardBodyProps.isDistrictSelected).toBe(true)
-    expect(dashboardBodyProps.isBlockSelected).toBe(false)
+    expect(getLatestLayoutProps().layout.levelKey).toBe('LGD_2')
   })
 
   it('falls back to the state LGD code when root locations already contain districts', () => {
@@ -1517,56 +1544,42 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      quantityPerformanceData: Array<{ name: string; coverage: number; quantity: number }>
-      regularityPerformanceData: Array<{ name: string; regularity: number }>
-      quantityTimeTrendData: Array<{ period: string; value: number }>
-      quantityTimeTrendUnit: string
-      regularityTimeTrendData: Array<{ period: string; value: number }>
-      supplySubmissionRateData: Array<{ name: string; regularity: number }>
-      waterSupplyOutagesData: Array<{
-        electricityFailure: number
-        pipelineLeak: number
-        pumpFailure: number
-        valveIssue: number
-        sourceDrying: number
-      }>
-    }>()
+    const widgetData = getLatestWidgetData()
     const overallPerformanceProps = (mockOverallPerformanceTable.mock.calls as unknown[][]).slice(
       -1
     )[0]?.[0] as {
       data: Array<{ name: string; coverage: number; quantity: number; regularity: number }>
     }
 
-    expect(dashboardBodyProps.quantityPerformanceData[0]).toEqual(
+    expect(widgetData.quantity.geography.data[0]).toEqual(
       expect.objectContaining({
         name: 'Karnataka',
         coverage: 55,
         quantity: 1200,
       })
     )
-    expect(dashboardBodyProps.regularityPerformanceData[0]).toEqual(
+    expect(widgetData.regularity.geography.data[0]).toEqual(
       expect.objectContaining({
         name: 'Karnataka',
         regularity: 66.7,
       })
     )
-    expect(dashboardBodyProps.quantityTimeTrendData).toEqual([
+    expect(widgetData.quantity.timeTrend.data).toEqual([
       { period: '01/03/2026\n07/03/2026', value: 4.3 },
       { period: '08/03/2026\n14/03/2026', value: 5 },
     ])
-    expect(dashboardBodyProps.quantityTimeTrendUnit).toBe('lpcd')
-    expect(dashboardBodyProps.regularityTimeTrendData).toEqual([
+    expect(widgetData.quantity.timeTrendUnit).toBe('lpcd')
+    expect(widgetData.regularity.timeTrend.data).toEqual([
       { period: '01/03/2026\n07/03/2026', value: 48 },
       { period: '08/03/2026\n14/03/2026', value: 52 },
     ])
-    expect(dashboardBodyProps.supplySubmissionRateData[0]).toEqual(
+    expect(widgetData.readingSubmissionRate.data[0]).toEqual(
       expect.objectContaining({
         name: 'Karnataka',
         regularity: 50,
       })
     )
-    expect(dashboardBodyProps.waterSupplyOutagesData).toEqual([])
+    expect(widgetData.supplyOutage.reasons.data).toEqual([])
     expect(overallPerformanceProps.data[0]).toEqual(
       expect.objectContaining({
         name: 'Karnataka',
@@ -1575,15 +1588,15 @@ describe('CentralDashboard', () => {
         regularity: 66.7,
       })
     )
-    expect(
-      dashboardBodyProps.quantityPerformanceData.some((row) => row.name === 'Inactive State')
-    ).toBe(false)
-    expect(
-      dashboardBodyProps.regularityPerformanceData.some((row) => row.name === 'Inactive State')
-    ).toBe(false)
-    expect(
-      dashboardBodyProps.supplySubmissionRateData.some((row) => row.name === 'Inactive State')
-    ).toBe(false)
+    expect(widgetData.quantity.geography.data.some((row) => row.name === 'Inactive State')).toBe(
+      false
+    )
+    expect(widgetData.regularity.geography.data.some((row) => row.name === 'Inactive State')).toBe(
+      false
+    )
+    expect(widgetData.readingSubmissionRate.data.some((row) => row.name === 'Inactive State')).toBe(
+      false
+    )
     expect(overallPerformanceProps.data.some((row) => row.name === 'Inactive State')).toBe(false)
     const mapProps = getLatestIndiaMapChartProps<{
       data: Array<{ name: string; coverage: number; boundaryGeoJson?: unknown }>
@@ -1688,26 +1701,22 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      quantityPerformanceData: Array<{ name: string }>
-      regularityPerformanceData: Array<{ name: string }>
-      supplySubmissionRateData: Array<{ name: string }>
-    }>()
+    const widgetData = getLatestWidgetData()
     const overallPerformanceProps = (mockOverallPerformanceTable.mock.calls as unknown[][]).slice(
       -1
     )[0]?.[0] as {
       data: Array<{ name: string }>
     }
 
-    expect(dashboardBodyProps.quantityPerformanceData.map((row) => row.name)).toEqual([
+    expect(widgetData.quantity.geography.data.map((row) => row.name)).toEqual([
       'Karnataka',
       'Maharashtra',
     ])
-    expect(dashboardBodyProps.regularityPerformanceData.map((row) => row.name)).toEqual([
+    expect(widgetData.regularity.geography.data.map((row) => row.name)).toEqual([
       'Maharashtra',
       'Karnataka',
     ])
-    expect(dashboardBodyProps.supplySubmissionRateData.map((row) => row.name)).toEqual([
+    expect(widgetData.readingSubmissionRate.data.map((row) => row.name)).toEqual([
       'Maharashtra',
       'Karnataka',
     ])
@@ -1717,7 +1726,7 @@ describe('CentralDashboard', () => {
     ])
   })
 
-  it('passes quantity trend data from water quantity periodic metrics to dashboard body', () => {
+  it('passes quantity trend data from water quantity periodic metrics to the widgets', () => {
     ;(useDashboardData as jest.Mock).mockReturnValue({
       data: mockDashboardData,
       isLoading: false,
@@ -1820,18 +1829,14 @@ describe('CentralDashboard', () => {
       enabled: true,
     })
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      quantityTimeTrendData: Array<{ period: string; value: number }>
-      quantityTimeTrendUnit: string
-      isQuantityTimeTrendLoading: boolean
-    }>()
+    const { quantity } = getLatestWidgetData()
 
-    expect(dashboardBodyProps.quantityTimeTrendData).toEqual([
+    expect(quantity.timeTrend.data).toEqual([
       { period: '12/03/2026', value: 87 },
       { period: '13/03/2026', value: 91 },
     ])
-    expect(dashboardBodyProps.quantityTimeTrendUnit).toBe('litres')
-    expect(dashboardBodyProps.isQuantityTimeTrendLoading).toBe(false)
+    expect(quantity.timeTrendUnit).toBe('litres')
+    expect(quantity.timeTrend.isLoading).toBe(false)
   })
 
   it('keeps village periodic KPI queries on the selected day for a one-day duration', () => {
@@ -2092,7 +2097,7 @@ describe('CentralDashboard', () => {
     })
   })
 
-  it('passes isQuantityTimeTrendLoading=true to dashboard body while water quantity periodic query is loading', () => {
+  it('marks the quantity time trend as loading while the water quantity periodic query loads', () => {
     ;(useDashboardData as jest.Mock).mockReturnValue({
       data: mockDashboardData,
       isLoading: false,
@@ -2134,11 +2139,7 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      isQuantityTimeTrendLoading: boolean
-    }>()
-
-    expect(dashboardBodyProps.isQuantityTimeTrendLoading).toBe(true)
+    expect(getLatestWidgetData().quantity.timeTrend.isLoading).toBe(true)
   })
 
   it('does not fall back to dashboard demandSupply for filtered quantity and regularity charts', () => {
@@ -2171,16 +2172,13 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      quantityTimeTrendData: Array<{ period: string; value: number }>
-      regularityTimeTrendData: Array<{ period: string; value: number }>
-    }>()
+    const widgetData = getLatestWidgetData()
 
-    expect(dashboardBodyProps.quantityTimeTrendData).toEqual([])
-    expect(dashboardBodyProps.quantityTimeTrendData).not.toEqual(
+    expect(widgetData.quantity.timeTrend.data).toEqual([])
+    expect(widgetData.quantity.timeTrend.data).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ value: 0 })])
     )
-    expect(dashboardBodyProps.regularityTimeTrendData).toEqual([])
+    expect(widgetData.regularity.timeTrend.data).toEqual([])
   })
 
   it('derives village KPI cards from periodic village analytics', () => {
@@ -3528,9 +3526,7 @@ describe('CentralDashboard', () => {
       enabled: true,
     })
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{ data: DashboardData }>()
-
-    expect(dashboardBodyProps.data.readingSubmissionStatus).toEqual([
+    expect(getLatestWidgetData().readingSubmissionStatus.data).toEqual([
       { label: 'Compliant Submissions', value: 7 },
       { label: 'Anomalous Submissions', value: 5 },
     ])
@@ -3577,9 +3573,7 @@ describe('CentralDashboard', () => {
       enabled: true,
     })
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{ data: DashboardData }>()
-
-    expect(dashboardBodyProps.data.readingSubmissionStatus).toEqual([
+    expect(getLatestWidgetData().readingSubmissionStatus.data).toEqual([
       { label: 'Compliant Submissions', value: 6 },
       { label: 'Anomalous Submissions', value: 3 },
     ])
@@ -3697,7 +3691,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -3768,7 +3762,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -3840,7 +3834,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -4015,14 +4009,13 @@ describe('CentralDashboard', () => {
       entityLabel: string
       data: Array<{ name: string }>
     }
-    const dashboardBodyProps = getLatestDashboardBodyProps<{ supplySubmissionRateLabel: string }>()
 
     expect(overallPerformanceTableProps.entityLabel).toBe('Zone')
     expect(overallPerformanceTableProps.data.map((row) => row.name)).toEqual([
       'North Assam Zone',
       'Lower Assam Zone',
     ])
-    expect(dashboardBodyProps.supplySubmissionRateLabel).toBe('Zones')
+    expect(getLatestWidgetData().childEntityLabel).toBe('Zones')
   })
 
   it('normalizes picker-style duration values before requesting departmental root analytics', () => {
@@ -4110,7 +4103,7 @@ describe('CentralDashboard', () => {
         startDate: '2026-03-25',
         endDate: '2026-03-26',
       },
-      enabled: true,
+      enabled: false,
     })
   })
 
@@ -4346,13 +4339,11 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      selectedVillage: string
-      schemeId?: number
-    }>()
+    const { layout, data, selectionKey } = getLatestLayoutProps()
 
-    expect(dashboardBodyProps.selectedVillage).toBe('901:department-subdivision')
-    expect(dashboardBodyProps.schemeId).toBe(1234)
+    expect(layout.levelKey).toBe('DEPARTMENT_5')
+    expect(selectionKey).toBe('901:department-subdivision:1234')
+    expect(data.readingCompliance.schemeId).toBe(1234)
   })
 
   it('normalizes picker-style duration values before requesting departmental subdivision analytics', () => {
@@ -4491,18 +4482,11 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      data: DashboardData
-      pumpOperatorsTotal: number
-    }>()
+    const statusCounts = getLatestWidgetData().schemePerformance.statusCounts.data
 
-    expect(dashboardBodyProps.data.schemeWorkStatusCounts).toEqual([
-      { code: 1, label: 'Ongoing', count: 1 },
-    ])
-    expect(dashboardBodyProps.data.schemeOperatingStatusCounts).toEqual([
-      { code: 1, label: 'Operative', count: 1 },
-    ])
-    expect(dashboardBodyProps.pumpOperatorsTotal).toBe(1)
+    expect(statusCounts.workStatus).toEqual([{ code: 1, label: 'Ongoing', count: 1 }])
+    expect(statusCounts.operatingStatus).toEqual([{ code: 1, label: 'Operative', count: 1 }])
+    expect(statusCounts.total).toBe(1)
   })
 
   it('overrides scheme performance table rows from scheme performance analytics when rows are available', () => {
@@ -4559,17 +4543,7 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      operatorsPerformanceTable: Array<{
-        name: string
-        village: string | null
-        block: string | null
-        reportingRate: number | null
-        waterSupplied: number | null
-      }>
-    }>()
-
-    expect(dashboardBodyProps.operatorsPerformanceTable).toEqual([
+    expect(getLatestWidgetData().schemePerformance.table.data).toEqual([
       {
         id: 'scheme-performance-101-0',
         name: 'Scheme 101',
@@ -4607,17 +4581,13 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      data: DashboardData
-      pumpOperatorsTotal: number
-    }>()
+    // The legacy `pumpOperators` count belongs to a different endpoint and must not leak in:
+    // the scheme-status counts and the total reflect the missing analytics.
+    const statusCounts = getLatestWidgetData().schemePerformance.statusCounts.data
 
-    // The legacy `pumpOperators` field belongs to a different endpoint and is left untouched —
-    // only the derived scheme-status fields and the total must reflect the missing analytics.
-    expect(dashboardBodyProps.data.pumpOperators).toEqual([{ label: 'Legacy active', value: 12 }])
-    expect(dashboardBodyProps.data.schemeWorkStatusCounts).toEqual([])
-    expect(dashboardBodyProps.data.schemeOperatingStatusCounts).toEqual([])
-    expect(dashboardBodyProps.pumpOperatorsTotal).toBe(0)
+    expect(statusCounts.workStatus).toEqual([])
+    expect(statusCounts.operatingStatus).toEqual([])
+    expect(statusCounts.total).toBe(0)
   })
 
   it('does not fall back to legacy scheme performance rows when scheme analytics should be used', () => {
@@ -4666,11 +4636,7 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      operatorsPerformanceTable: Array<{ id: string }>
-    }>()
-
-    expect(dashboardBodyProps.operatorsPerformanceTable).toEqual([])
+    expect(getLatestWidgetData().schemePerformance.table.data).toEqual([])
   })
 
   it('passes formula-derived overall performance rows to the table when analytics child data exists', () => {
@@ -4752,7 +4718,7 @@ describe('CentralDashboard', () => {
     expect(tableProps.entityLabel).toBe('District')
   })
 
-  it('keeps dashboard performance table props empty when query params include stable id-prefixed values', () => {
+  it('reaches the gram panchayat level when query params include stable id-prefixed values', () => {
     ;(useDashboardData as jest.Mock).mockReturnValue({
       data: mockDashboardData,
       isLoading: false,
@@ -4768,18 +4734,10 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      villageTableData: Array<{ name: string }>
-      gramPanchayatTableData: Array<{ name: string }>
-      blockTableData: Array<{ name: string }>
-    }>()
-
-    expect(dashboardBodyProps.blockTableData).toEqual([])
-    expect(dashboardBodyProps.gramPanchayatTableData).toEqual([])
-    expect(dashboardBodyProps.villageTableData).toEqual([])
+    expect(getLatestLayoutProps().layout.levelKey).toBe('LGD_4')
   })
 
-  it('passes formula-derived quantity and regularity performance data to dashboard body', () => {
+  it('passes formula-derived quantity and regularity performance data to the widgets', () => {
     ;(useDashboardData as jest.Mock).mockReturnValue({
       data: mockDashboardData,
       isLoading: false,
@@ -4852,18 +4810,15 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      quantityPerformanceData: Array<{ name: string; quantity: number }>
-      regularityPerformanceData: Array<{ name: string; regularity: number }>
-    }>()
+    const widgetData = getLatestWidgetData()
 
-    expect(dashboardBodyProps.quantityPerformanceData[0]).toEqual(
+    expect(widgetData.quantity.geography.data[0]).toEqual(
       expect.objectContaining({
         name: 'Alpha',
         quantity: 0,
       })
     )
-    expect(dashboardBodyProps.regularityPerformanceData[0]).toEqual(
+    expect(widgetData.regularity.geography.data[0]).toEqual(
       expect.objectContaining({
         name: 'Alpha',
         regularity: 66.7,
@@ -4871,7 +4826,7 @@ describe('CentralDashboard', () => {
     )
   })
 
-  it('passes API-mapped outage reasons data to dashboard body when outage analytics exist', () => {
+  it('passes API-mapped outage reasons data to the widgets when outage analytics exist', () => {
     ;(useDashboardData as jest.Mock).mockReturnValue({
       data: mockDashboardData,
       isLoading: false,
@@ -4911,25 +4866,9 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      waterSupplyOutagesData: Array<{
-        electricityFailure: number
-        pipelineLeak: number
-        pumpFailure: number
-        valveIssue: number
-        sourceDrying: number
-      }>
-      waterSupplyOutageDistributionData: Array<{
-        label: string
-        electricityFailure: number
-        pipelineLeak: number
-        pumpFailure: number
-        valveIssue: number
-        sourceDrying: number
-      }>
-    }>()
+    const { supplyOutage } = getLatestWidgetData()
 
-    expect(dashboardBodyProps.waterSupplyOutagesData).toEqual([
+    expect(supplyOutage.reasons.data).toEqual([
       expect.objectContaining({
         electricityFailure: 7,
         pipelineLeak: 5,
@@ -4938,7 +4877,7 @@ describe('CentralDashboard', () => {
         sourceDrying: 1,
       }),
     ])
-    expect(dashboardBodyProps.waterSupplyOutageDistributionData).toEqual([])
+    expect(supplyOutage.distribution.byRegion).toEqual([])
   })
 
   it('maps outage child regions into distribution chart data', () => {
@@ -4996,18 +4935,7 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      waterSupplyOutageDistributionData: Array<{
-        label: string
-        electricityFailure: number
-        pipelineLeak: number
-        pumpFailure: number
-        valveIssue: number
-        sourceDrying: number
-      }>
-    }>()
-
-    expect(dashboardBodyProps.waterSupplyOutageDistributionData).toEqual([
+    expect(getLatestWidgetData().supplyOutage.distribution.byRegion).toEqual([
       expect.objectContaining({
         label: 'Sangareddy',
         electricityFailure: 4,
@@ -5075,17 +5003,13 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      data: DashboardData
-    }>()
-
-    expect(dashboardBodyProps.data.supplyOutageTrend).toEqual([
+    expect(getLatestWidgetData().supplyOutage.distribution.overTime).toEqual([
       { period: '01/03/2026\n07/03/2026', value: 4 },
       { period: '08/03/2026\n14/03/2026', value: 2 },
     ])
   })
 
-  it('enables outage reasons analytics for a selected village using the village LGD id', () => {
+  it('enables outage reasons analytics for a selected village using the village LGD id when its layout shows them', () => {
     ;(useDashboardData as jest.Mock).mockReturnValue({
       data: {
         ...mockDashboardData,
@@ -5093,6 +5017,11 @@ describe('CentralDashboard', () => {
       },
       isLoading: false,
       error: null,
+    })
+    ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+      data: { dashboardLayout: normalizeDashboardLayout(withOutageChartsLayout, 18) },
+      isLoading: false,
+      isFetching: false,
     })
     mockUseParams.mockReturnValue({ stateSlug: 'assam' })
     mockUseSearchParams.mockReturnValue([
@@ -6061,21 +5990,8 @@ describe('CentralDashboard', () => {
 
     renderWithProviders(<CentralDashboard />)
 
-    expect(screen.getByTestId('dashboard-body')).toBeTruthy()
-
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      districtTableData: unknown[]
-      blockTableData: unknown[]
-      gramPanchayatTableData: unknown[]
-      villageTableData: unknown[]
-      waterSupplyOutagesData: unknown[]
-    }>()
-
-    expect(dashboardBodyProps.districtTableData).toEqual([])
-    expect(dashboardBodyProps.blockTableData).toEqual([])
-    expect(dashboardBodyProps.gramPanchayatTableData).toEqual([])
-    expect(dashboardBodyProps.villageTableData).toEqual([])
-    expect(dashboardBodyProps.waterSupplyOutagesData).toEqual([])
+    expect(screen.getAllByTestId('dashboard-row').length).toBeGreaterThan(0)
+    expect(getLatestWidgetData().supplyOutage.reasons.data).toEqual([])
   })
 
   it('uses state slug route format when map state is clicked', () => {
@@ -6278,13 +6194,7 @@ describe('CentralDashboard', () => {
 
     rerender(<CentralDashboard />)
 
-    const dashboardBodyProps = getLatestDashboardBodyProps<{
-      isDistrictSelected: boolean
-      isBlockSelected: boolean
-    }>()
-
-    expect(dashboardBodyProps.isDistrictSelected).toBe(true)
-    expect(dashboardBodyProps.isBlockSelected).toBe(false)
+    expect(getLatestLayoutProps().layout.levelKey).toBe('LGD_2')
   })
 
   it('renders the dashboard shell with empty fallback data when dashboard data is unavailable', () => {
@@ -6297,7 +6207,7 @@ describe('CentralDashboard', () => {
     renderWithProviders(<CentralDashboard />)
 
     expect(screen.getByTestId('dashboard-filters')).toBeTruthy()
-    expect(screen.getByTestId('dashboard-body')).toBeTruthy()
+    expect(screen.getAllByTestId('dashboard-row').length).toBeGreaterThan(0)
   })
 
   it('does not block the dashboard shell while the legacy dashboard request is loading', () => {
@@ -6310,7 +6220,7 @@ describe('CentralDashboard', () => {
     renderWithProviders(<CentralDashboard />)
 
     expect(screen.getByTestId('dashboard-filters')).toBeTruthy()
-    expect(screen.getByTestId('dashboard-body')).toBeTruthy()
+    expect(screen.getAllByTestId('dashboard-row').length).toBeGreaterThan(0)
   })
 
   it('uses tenant boundary analytics for departmental map rendering', () => {
@@ -7156,6 +7066,274 @@ describe('CentralDashboard', () => {
         regularity: 100,
       }),
     ])
+  })
+
+  describe('layout', () => {
+    const showAssamState = () => {
+      ;(useDashboardData as jest.Mock).mockReturnValue({
+        data: mockDashboardData,
+        isLoading: false,
+        error: null,
+      })
+      mockUseParams.mockReturnValue({ stateSlug: 'assam' })
+      ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+        data: {
+          totalStatesCount: 1,
+          states: [{ value: 'assam', label: 'Assam', tenantId: 18, tenantCode: 'AS' }],
+        },
+      })
+    }
+
+    const showAssamStateWithParent = () => {
+      showAssamState()
+      ;(useLocationChildrenQuery as jest.Mock).mockReturnValue({
+        data: { data: [{ id: 1, lgdCode: 101, title: 'Assam' }] },
+      })
+    }
+
+    /** The selected tenant's analytics queries, each gated on the data its layout's widgets read. */
+    const TENANT_QUERY_HOOKS = {
+      useAverageSchemeRegularityQuery,
+      useAverageWaterSupplyPerRegionQuery,
+      useContinuousSchemesQuery,
+      useCriticalSchemesQuery,
+      useOutageReasonsPeriodicQuery,
+      useOutageReasonsQuery,
+      useReadingSubmissionRateQuery,
+      useSchemePerformanceQuery,
+      useSchemeRegularityPeriodicQuery,
+      useSubmissionStatusQuery,
+      useTenantBoundariesQuery,
+      useTenantBoundaryGeoJsonQuery,
+      useWaterQuantityPeriodicQuery,
+      useWaterQuantityRegionWiseQuery,
+    }
+
+    /** The tenant query hooks that were asked to start. */
+    const readStartedTenantQueries = () =>
+      Object.entries(TENANT_QUERY_HOOKS)
+        .filter(([, hook]) =>
+          (hook as jest.Mock).mock.calls.some(
+            ([options]) => (options as { enabled?: boolean }).enabled
+          )
+        )
+        .map(([name]) => name)
+
+    /** The stubbed widgets in each row, left to right. */
+    const readRowWidgets = () =>
+      screen
+        .getAllByTestId('dashboard-row')
+        .map((row) =>
+          Array.from(row.querySelectorAll('[data-testid^="widget-"]'), (widget) =>
+            widget.getAttribute('data-testid')
+          )
+        )
+
+    it('shows a spinner, and no widget, while the tenant config loads', () => {
+      showAssamState()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isPending: true,
+        isLoading: true,
+        isFetching: true,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(screen.getByTestId('dashboard-filters')).toBeTruthy()
+      expect(screen.getByText('Loading...')).toBeTruthy()
+      expect(screen.queryAllByTestId('dashboard-row')).toHaveLength(0)
+      expect(mockKPICard).not.toHaveBeenCalled()
+    })
+
+    it('starts no tenant analytics query while the tenant config loads', () => {
+      showAssamStateWithParent()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isPending: true,
+        isLoading: true,
+        isFetching: true,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(readStartedTenantQueries()).toEqual([])
+    })
+
+    it("starts only the analytics queries of the tenant layout's widgets", () => {
+      showAssamStateWithParent()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: {
+          dashboardLayout: normalizeDashboardLayout(
+            {
+              version: 1,
+              levels: {
+                LGD_1: {
+                  rows: [
+                    {
+                      columns: 2,
+                      widgets: [
+                        { type: 'SUPPLY_OUTAGE_DISTRIBUTION' },
+                        { type: 'READING_SUBMISSION_STATUS' },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            18
+          ),
+        },
+        isLoading: false,
+        isFetching: false,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(readStartedTenantQueries()).toEqual([
+        'useOutageReasonsPeriodicQuery',
+        'useOutageReasonsQuery',
+        'useSubmissionStatusQuery',
+      ])
+    })
+
+    it('draws only the KPI tiles the tenant layout chooses, in its order', () => {
+      showAssamState()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: {
+          dashboardLayout: normalizeDashboardLayout(
+            {
+              version: 1,
+              levels: {
+                LGD_1: {
+                  rows: [
+                    {
+                      columns: 1,
+                      widgets: [
+                        { type: 'KPI_SUMMARY', options: { kpis: ['REGULARITY', 'QUANTITY_LPCD'] } },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            18
+          ),
+        },
+        isLoading: false,
+        isFetching: false,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(screen.getAllByTestId('kpi-card')).toHaveLength(2)
+      expect(
+        mockKPICard.mock.calls.slice(-2).map((call) => (call[0] as { title: string }).title)
+      ).toEqual(['Regularity', 'Quantity in LPCD'])
+    })
+
+    it('shows a spinner while the tenant list is pending at a tenant URL, even if paused offline', () => {
+      showAssamState()
+      // A first request paused offline is pending without fetching, so `isLoading` is false.
+      ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isPending: true,
+        isLoading: false,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(screen.getByText('Loading...')).toBeTruthy()
+      expect(screen.queryAllByTestId('dashboard-row')).toHaveLength(0)
+    })
+
+    it('draws the built-in layout when the tenant list fails to load at a tenant URL', () => {
+      showAssamState()
+      ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isPending: false,
+        isLoading: false,
+        isError: true,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(getLatestLayoutProps().layout).toEqual({
+        levelKey: 'LGD_1',
+        rows: DEFAULT_LAYOUTS.LGD_1,
+        source: 'builtIn',
+      })
+      expect(screen.getAllByTestId('dashboard-row')).toHaveLength(DEFAULT_LAYOUTS.LGD_1.length)
+    })
+
+    it('draws the built-in layout when the tenant config fails to load', () => {
+      showAssamState()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        isFetching: false,
+        isError: true,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(getLatestLayoutProps().layout).toEqual({
+        levelKey: 'LGD_1',
+        rows: DEFAULT_LAYOUTS.LGD_1,
+        source: 'builtIn',
+      })
+      expect(screen.getAllByTestId('dashboard-row')).toHaveLength(DEFAULT_LAYOUTS.LGD_1.length)
+      expect(screen.getAllByTestId('kpi-card').length).toBeGreaterThan(0)
+    })
+
+    it("draws the tenant's rows in order and in their columns, skipping an unknown widget", () => {
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      showAssamState()
+      ;(useTenantPublicConfigQuery as jest.Mock).mockReturnValue({
+        data: {
+          dashboardLayout: normalizeDashboardLayout(
+            {
+              version: 1,
+              levels: {
+                LGD_1: {
+                  rows: [
+                    {
+                      columns: 2,
+                      widgets: [
+                        { type: 'QUANTITY_PERFORMANCE' },
+                        { type: 'REGULARITY_PERFORMANCE' },
+                      ],
+                    },
+                    {
+                      columns: 3,
+                      widgets: [
+                        { type: 'READING_SUBMISSION_RATE' },
+                        { type: 'NOT_A_WIDGET' },
+                        { type: 'SCHEME_STATUS' },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            18
+          ),
+        },
+        isLoading: false,
+        isFetching: false,
+      })
+
+      renderWithProviders(<CentralDashboard />)
+
+      expect(readRowWidgets()).toEqual([
+        ['widget-QUANTITY_PERFORMANCE', 'widget-REGULARITY_PERFORMANCE'],
+        ['widget-READING_SUBMISSION_RATE', 'widget-SCHEME_STATUS'],
+      ])
+      expect(getLatestLayoutProps().layout.rows.map(({ columns }) => columns)).toEqual([2, 3])
+      expect(mockKPICard).not.toHaveBeenCalled()
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('NOT_A_WIDGET'))
+      warnSpy.mockRestore()
+    })
   })
 
   describe('single-tenant mode with singleTenantOverride', () => {

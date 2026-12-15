@@ -17,6 +17,7 @@ import {
   readLgdMapLevelsWithCascade,
   resolveTenantListContainer,
 } from './normalizers/dashboard-api-normalizers'
+import { normalizeDashboardLayout } from './normalizers/dashboard-layout-normalizer'
 
 const TENANTS_PAGE_SIZE = 10
 const TENANTS_MAX_PAGES = 1000
@@ -129,6 +130,7 @@ export const tenantApi = {
         timeFormat: null,
         timezone: null,
       },
+      dashboardLayout: normalizeDashboardLayout(configs?.DASHBOARD_LAYOUT, tenantId),
     }
   },
   getTenants: async (): Promise<TenantListResponse> => {

@@ -66,6 +66,8 @@ export type TenantPublicConfigMap = {
   DISPLAY_MAP_LGD_LEVEL_4?: { value?: string | null }
   DISPLAY_MAP_LGD_LEVEL_5?: { value?: string | null }
   DISPLAY_MAP_LGD_LEVEL_6?: { value?: string | null }
+  /** Read leniently by `normalizeDashboardLayout`, so its shape isn't trusted here. */
+  DASHBOARD_LAYOUT?: unknown
 }
 
 const DEPARTMENT_MAP_LEVEL_KEYS = [

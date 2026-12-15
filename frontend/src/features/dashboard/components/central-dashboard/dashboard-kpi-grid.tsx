@@ -27,7 +27,6 @@ export function DashboardKpiGrid({ metrics, showIcons }: DashboardKpiGridProps) 
         lg: metrics.length > 0 ? `repeat(${metrics.length}, minmax(0, 1fr))` : '1fr',
       }}
       gap={4}
-      mb={6}
     >
       {metrics.map((metric) => (
         <KPICard

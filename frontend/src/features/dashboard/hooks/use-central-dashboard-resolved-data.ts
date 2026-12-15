@@ -89,13 +89,11 @@ export function buildCentralDashboardResolvedData({
   const operatorsPerformanceTable = shouldFetchSchemePerformanceAnalytics
     ? operatorsPerformanceAnalyticsTable
     : [...leadingPumpOperators, ...bottomPumpOperators]
-  const villagePhotoEvidenceRows = dashboardData.readingCompliance ?? []
 
   return {
     operatorsPerformanceTable,
     pumpOperatorsTotal,
     resolvedDashboardData,
-    villagePhotoEvidenceRows,
     waterSupplyOutageDistributionData,
     waterSupplyOutagesData,
   }

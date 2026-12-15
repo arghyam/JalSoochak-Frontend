@@ -9,3 +9,5 @@ package-lock.json
 pnpm-lock.yaml
 yarn.lock
 
+# Shared with tenant-service; kept byte-identical to its copies.
+src/features/dashboard/utils/dashboard-layout/__fixtures__/

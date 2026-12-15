@@ -2,7 +2,40 @@ import { describe, expect, it } from '@jest/globals'
 import i18n from '@/app/i18n'
 import { buildCentralDashboardKpiMetrics } from './use-central-dashboard-kpi-metrics'
 
+const buildMetrics = (isCentralLandingView: boolean) =>
+  buildCentralDashboardKpiMetrics({
+    comparisonDays: 7,
+    currentRegularityKpi: 10,
+    currentWaterSupplyKpis: { quantityMld: 10, quantityLpcd: 10 },
+    isCentralLandingView,
+    numberLocale: 'en-IN',
+    previousContinuousSchemesCount: 10,
+    previousRegularityKpi: 10,
+    previousWaterSupplyKpis: { quantityMld: 10, quantityLpcd: 10 },
+    t: i18n.getFixedT('en', 'dashboard'),
+    continuousSchemesCount: 10,
+    criticalSchemesCount: 0,
+  })
+
 describe('buildCentralDashboardKpiMetrics', () => {
+  it('names each tile after its KPI, in the default order', () => {
+    expect(buildMetrics(false).map(({ id }) => id)).toEqual([
+      'SCHEMES_SUPPLYING_WATER',
+      'QUANTITY_MLD',
+      'QUANTITY_LPCD',
+      'REGULARITY',
+      'CRITICAL_SCHEMES',
+    ])
+  })
+
+  it('leaves out the scheme counts on the national landing view', () => {
+    expect(buildMetrics(true).map(({ id }) => id)).toEqual([
+      'QUANTITY_MLD',
+      'QUANTITY_LPCD',
+      'REGULARITY',
+    ])
+  })
+
   it('uses singular day labels for a one-day comparison', () => {
     const metrics = buildCentralDashboardKpiMetrics({
       comparisonDays: 1,

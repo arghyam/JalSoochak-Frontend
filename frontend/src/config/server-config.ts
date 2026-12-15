@@ -41,8 +41,9 @@ export function getRecaptchaSiteKey(): string {
   return getRuntimeConfig().RECAPTCHA_SITE_KEY ?? ''
 }
 
-export function shouldShowSupplyOutageCharts(): boolean {
-  return getRuntimeConfig().SHOW_SUPPLY_OUTAGE_CHARTS === true
+/** The national page's outage row; a tenant shows outage charts only through its layout. */
+export function shouldShowNationalSupplyOutageCharts(): boolean {
+  return getRuntimeConfig().SHOW_NATIONAL_SUPPLY_OUTAGE_CHARTS === true
 }
 
 export function shouldShowStaffOverviewSupplyOutageCharts(): boolean {
