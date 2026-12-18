@@ -99,7 +99,8 @@ describe('ViewStateUTAdminPage', () => {
       refetch: jest.fn(),
     })
     renderWithProviders(<ViewStateUTAdminPage />)
-    expect(screen.getByText('Failed to fetch admin')).toBeTruthy()
+    expect(screen.getByText('Failed to load data. Please try again.')).toBeTruthy()
+    expect(screen.queryByText('Failed to fetch admin')).toBeNull()
     expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy()
   })
 

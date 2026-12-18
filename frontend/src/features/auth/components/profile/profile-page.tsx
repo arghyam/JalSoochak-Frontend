@@ -138,9 +138,8 @@ export function ProfilePage() {
           toast.addToast(t('toast.profileUpdated'), 'success')
           setIsEditing(false)
         },
-        onError: (err) => {
-          const message = err instanceof Error ? err.message : t('toast.profileUpdateFailed')
-          toast.addToast(message, 'error')
+        onError: () => {
+          toast.addToast(t('toast.profileUpdateFailed'), 'error')
         },
       }
     )

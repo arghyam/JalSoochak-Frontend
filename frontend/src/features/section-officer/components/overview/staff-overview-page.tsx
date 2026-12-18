@@ -337,7 +337,7 @@ interface ChartCellProps {
   readonly isLoading: boolean
   readonly isError: boolean
   readonly children: React.ReactNode
-  readonly errorMessage?: string
+  readonly errorMessage: string
 }
 
 function ChartCell({ isLoading, isError, children, errorMessage }: ChartCellProps) {
@@ -349,7 +349,7 @@ function ChartCell({ isLoading, isError, children, errorMessage }: ChartCellProp
       </Flex>
     )
   } else if (isError) {
-    content = <ChartEmptyState minHeight="340px" message={errorMessage ?? 'Failed to load data'} />
+    content = <ChartEmptyState minHeight="340px" message={errorMessage} />
   } else {
     content = children
   }

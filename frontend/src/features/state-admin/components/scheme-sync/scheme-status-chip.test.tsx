@@ -76,8 +76,8 @@ describe('SchemeStatusChip', () => {
       />
     )
     await openMenu(user, 1, 'operatingStatus')
-    expect(screen.getByRole('menuitem', { name: 'Non-Operative' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Operative' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Non-Operative' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Operative' })).toBeInTheDocument()
   })
 
   it('lets the user correct an unrecognised status to a valid one', async () => {
@@ -91,7 +91,7 @@ describe('SchemeStatusChip', () => {
       />
     )
     await openMenu(user, 1, 'operatingStatus')
-    await user.click(screen.getByRole('menuitem', { name: 'Operative' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Operative' }))
     expect(mutate).toHaveBeenCalledWith(
       { schemeId: 1, tenantCode: 'TN', payload: { operatingStatus: 'Operative' } },
       expect.any(Object)
@@ -109,7 +109,7 @@ describe('SchemeStatusChip', () => {
     const user = userEvent.setup()
     renderWithProviders(<SchemeStatusChip {...defaultProps} currentValue="ongoing" />)
     await openMenu(user)
-    await user.click(screen.getByRole('menuitem', { name: 'Ongoing' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Ongoing' }))
     expect(mutate).not.toHaveBeenCalled()
   })
 
@@ -126,9 +126,9 @@ describe('SchemeStatusChip', () => {
       <SchemeStatusChip {...defaultProps} statusType="operatingStatus" currentValue="Operative" />
     )
     await openMenu(user, 1, 'operatingStatus')
-    expect(screen.getByRole('menuitem', { name: 'Non-Operative' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Partially Operative' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Operative' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Non-Operative' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Partially Operative' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Operative' })).toBeInTheDocument()
   })
 
   it('opens the menu on click and shows all work status options', async () => {
@@ -146,7 +146,7 @@ describe('SchemeStatusChip', () => {
     const user = userEvent.setup()
     renderWithProviders(<SchemeStatusChip {...defaultProps} />)
     await openMenu(user)
-    await user.click(screen.getByRole('menuitem', { name: 'Completed' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Completed' }))
     expect(mutate).toHaveBeenCalledWith(
       {
         schemeId: 1,
@@ -162,7 +162,7 @@ describe('SchemeStatusChip', () => {
     const user = userEvent.setup()
     renderWithProviders(<SchemeStatusChip {...defaultProps} />)
     await openMenu(user)
-    await user.click(screen.getByRole('menuitem', { name: 'Ongoing' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Ongoing' }))
     expect(mutate).not.toHaveBeenCalled()
   })
 
@@ -171,7 +171,7 @@ describe('SchemeStatusChip', () => {
     const user = userEvent.setup()
     renderWithProviders(<SchemeStatusChip {...defaultProps} />)
     await openMenu(user)
-    await user.click(screen.getByRole('menuitem', { name: 'Completed' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Completed' }))
     expect(screen.getByText('Completed')).toBeInTheDocument()
   })
 
@@ -185,7 +185,7 @@ describe('SchemeStatusChip', () => {
     const user = userEvent.setup()
     renderWithProviders(<SchemeStatusChip {...defaultProps} />)
     await openMenu(user)
-    await user.click(screen.getByRole('menuitem', { name: 'Completed' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Completed' }))
 
     await waitFor(() => {
       expect(screen.getByText('Ongoing')).toBeInTheDocument()
@@ -230,8 +230,8 @@ describe('SchemeStatusChip', () => {
       const user = userEvent.setup()
       renderWithProviders(<SchemeStatusChip {...defaultProps} />)
       await openMenu(user)
-      expect(screen.getByRole('menuitem', { name: 'पूर्ण' })).toBeInTheDocument()
-      expect(screen.getByRole('menuitem', { name: 'हस्तांतरित' })).toBeInTheDocument()
+      expect(await screen.findByRole('menuitem', { name: 'पूर्ण' })).toBeInTheDocument()
+      expect(await screen.findByRole('menuitem', { name: 'हस्तांतरित' })).toBeInTheDocument()
     })
 
     it('still sends the canonical English label to the API', async () => {
@@ -239,7 +239,7 @@ describe('SchemeStatusChip', () => {
       const user = userEvent.setup()
       renderWithProviders(<SchemeStatusChip {...defaultProps} />)
       await openMenu(user)
-      await user.click(screen.getByRole('menuitem', { name: 'पूर्ण' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'पूर्ण' }))
 
       // Translation is display-only: the wire contract stays the canonical English label.
       expect(mutate).toHaveBeenCalledWith(

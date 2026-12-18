@@ -1,7 +1,9 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react'
+import '@testing-library/jest-dom/jest-globals'
 import { describe, expect, it, jest, beforeEach } from '@jest/globals'
 import '@/app/i18n'
 import { ResetPasswordPage } from './reset-password-page'
+import { ResetPasswordError } from '@/features/auth/services/auth-api'
 import { renderWithProviders } from '@/test/render-with-providers'
 
 const mockMutate = jest.fn()
@@ -10,6 +12,7 @@ const mockNavigate = jest.fn()
 // Test credential values — not real passwords
 const NEW_CRED = 'New-test-pw1'
 const DIFF_CRED = 'Diff-test-pw2'
+const WEAK_CRED = 'weakpass'
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual<typeof import('react-router-dom')>('react-router-dom'),
@@ -159,9 +162,9 @@ describe('ResetPasswordPage — with token', () => {
     })
   })
 
-  it('shows API error message on failure', async () => {
+  function submitWithError(error: Error) {
     mockMutate.mockImplementation((_payload: unknown, opts: unknown) => {
-      ;(opts as { onError?: (e: Error) => void })?.onError?.(new Error('Token expired'))
+      ;(opts as { onError?: (e: Error) => void })?.onError?.(error)
     })
     renderWithProviders(<ResetPasswordPage />)
     fireEvent.change(screen.getByPlaceholderText(/enter new password/i), {
@@ -171,9 +174,34 @@ describe('ResetPasswordPage — with token', () => {
       target: { value: NEW_CRED },
     })
     fireEvent.click(screen.getByRole('button', { name: /reset password/i }))
-    await waitFor(() => {
-      expect(screen.getByText('Token expired')).toBeTruthy()
+  }
+
+  it('shows the translated link-or-password message when the reset is rejected', async () => {
+    submitWithError(new ResetPasswordError('rejected', 'Reset link is invalid'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "This reset link is invalid or has expired, or the new password isn't allowed."
+    )
+    expect(screen.queryByText('Reset link is invalid')).toBeNull()
+  })
+
+  it('shows the translated generic message for any other failure', async () => {
+    submitWithError(new Error('Network Error'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to reset password.')
+    expect(screen.queryByText('Network Error')).toBeNull()
+  })
+
+  it('shows the password policy error and blocks submit for a weak password', () => {
+    renderWithProviders(<ResetPasswordPage />)
+    fireEvent.change(screen.getByPlaceholderText(/enter new password/i), {
+      target: { value: WEAK_CRED },
     })
+    fireEvent.change(screen.getByPlaceholderText(/confirm new password/i), {
+      target: { value: WEAK_CRED },
+    })
+    expect(screen.getByText(/password must be at least 8 characters/i)).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: /reset password/i }) as HTMLButtonElement).disabled
+    ).toBe(true)
   })
 
   it('submit button is disabled while mutation is pending', () => {

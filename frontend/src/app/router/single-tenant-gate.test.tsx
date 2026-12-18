@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import '@/app/i18n'
 import { SingleTenantGate } from './single-tenant-gate'
 import * as serverConfig from '@/config/server-config'
 import * as locationSearchQuery from '@/features/dashboard/services/query/use-location-search-query'

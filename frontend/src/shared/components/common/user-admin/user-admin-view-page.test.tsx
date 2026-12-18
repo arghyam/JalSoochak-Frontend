@@ -97,13 +97,12 @@ describe('UserAdminViewPage', () => {
         data={null}
         isLoading={false}
         isError={true}
-        error={new Error('Failed to fetch user')}
         onRefetch={mockRefetch}
         routes={mockRoutes}
         labels={mockLabels}
       />
     )
-    expect(screen.getByText('Failed to fetch user')).toBeTruthy()
+    expect(screen.getByText('Failed to load data. Please try again.')).toBeTruthy()
     expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy()
   })
 
@@ -115,7 +114,6 @@ describe('UserAdminViewPage', () => {
         data={null}
         isLoading={false}
         isError={true}
-        error={new Error('Network error')}
         onRefetch={mockRefetch}
         routes={mockRoutes}
         labels={mockLabels}

@@ -191,6 +191,18 @@ describe('ProfilePage — Edit Mode', () => {
     })
   })
 
+  it('toasts the translated failure message, not the server message, when saving fails', async () => {
+    mockMutate.mockImplementation((_payload: unknown, opts: unknown) => {
+      ;(opts as { onError?: (err: Error) => void })?.onError?.(new Error('Server text'))
+    })
+    renderWithProviders(<ProfilePage />)
+    fireEvent.click(screen.getByRole('button', { name: /edit profile/i }))
+    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: 'Rajesh' } })
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    expect(await screen.findByText('Failed to update profile.')).toBeTruthy()
+    expect(screen.queryByText('Server text')).toBeNull()
+  })
+
   it('save button is disabled while mutation is pending', () => {
     setupLoaded(true)
     renderWithProviders(<ProfilePage />)

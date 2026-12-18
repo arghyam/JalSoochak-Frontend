@@ -114,9 +114,9 @@ describe('ForgotPasswordModal — form view', () => {
     expect(screen.getByRole('button', { name: /send reset link/i })).toBeTruthy()
   })
 
-  it('shows API error in email field when mutation fails', async () => {
+  it('shows the translated error, not the server message, when the mutation fails', async () => {
     mockMutate.mockImplementation((_email: unknown, opts: unknown) => {
-      ;(opts as { onError?: (e: Error) => void })?.onError?.(new Error('Something went wrong'))
+      ;(opts as { onError?: (e: Error) => void })?.onError?.(new Error('Rate limit exceeded'))
     })
     renderModal()
     fireEvent.change(screen.getByPlaceholderText(/enter your email/i), {
@@ -124,8 +124,9 @@ describe('ForgotPasswordModal — form view', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /send reset link/i }))
     await waitFor(() => {
-      expect(screen.getByText('Something went wrong')).toBeTruthy()
+      expect(screen.getByText('Failed to send reset link.')).toBeTruthy()
     })
+    expect(screen.queryByText('Rate limit exceeded')).toBeNull()
   })
 })
 

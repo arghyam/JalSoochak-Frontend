@@ -1,6 +1,8 @@
 {
   "failedToLoadData": "ਡੇਟਾ ਲੋਡ ਕਰਨ ਵਿੱਚ ਅਸਫਲ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
   "failedToLoadDataReload": "ਡੇਟਾ ਲੋਡ ਕਰਨ ਵਿੱਚ ਅਸਫਲ। ਕਿਰਪਾ ਕਰਕੇ ਪੰਨਾ ਦੁਬਾਰਾ ਲੋਡ ਕਰੋ।",
+  "invalidDataStructure": "ਅਵੈਧ ਡੇਟਾ ਢਾਂਚਾ",
+  "dashboardDataIncomplete": "ਡੈਸ਼ਬੋਰਡ ਡੇਟਾ ਅਧੂਰਾ ਹੈ",
   "header": {
     "title": "ਜਲਸੂਚਕ",
     "subtitle": "ਰਾਸ਼ਟਰੀ ਪੇਂਡੂ ਪੀਣ ਵਾਲੇ ਪਾਣੀ ਦੀ ਸਪਲਾਈ ਡੈਸ਼ਬੋਰਡ",

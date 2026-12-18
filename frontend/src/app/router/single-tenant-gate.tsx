@@ -1,4 +1,5 @@
 import { useParams, Navigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useLocationSearchQuery } from '@/features/dashboard/services/query/use-location-search-query'
 import { DashboardLayout } from '@/shared/components/layout'
 import { CentralDashboard } from '@/features/dashboard/components/central-dashboard'
@@ -31,6 +32,7 @@ export function SingleTenantGate() {
 }
 
 function SingleTenantContent() {
+  const { t } = useTranslation()
   const { stateSlug = '' } = useParams<{ stateSlug?: string }>()
   const { data: locationSearchData, isLoading, isError } = useLocationSearchQuery()
 
@@ -48,9 +50,7 @@ function SingleTenantContent() {
     return (
       <DashboardLayout>
         <Box p={6} textAlign="center">
-          <Text color="red.500">
-            Failed to load tenant configuration. Please try again or contact support.
-          </Text>
+          <Text color="red.500">{t('error.tenantConfigLoadFailed')}</Text>
         </Box>
       </DashboardLayout>
     )
@@ -68,9 +68,7 @@ function SingleTenantContent() {
     return (
       <DashboardLayout>
         <Box p={6} textAlign="center">
-          <Text color="red.500">
-            No active tenant found in single-tenant mode. Please check your configuration.
-          </Text>
+          <Text color="red.500">{t('error.noActiveTenant')}</Text>
         </Box>
       </DashboardLayout>
     )

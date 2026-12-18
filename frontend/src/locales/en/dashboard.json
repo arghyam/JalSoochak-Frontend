@@ -1,6 +1,8 @@
 {
   "failedToLoadData": "Failed to load data. Please try again.",
   "failedToLoadDataReload": "Failed to load data. Please reload the page.",
+  "invalidDataStructure": "Invalid data structure",
+  "dashboardDataIncomplete": "Dashboard data is incomplete",
   "header": {
     "title": "JalSoochak",
     "subtitle": "National Rural Drinking Water Supply Dashboard",

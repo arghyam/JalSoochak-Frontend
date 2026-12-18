@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { QueryProvider } from '@/app/providers/query-provider'
 import { ErrorBoundary } from '@/shared/components/common/error-boundary'
-import { PageErrorState } from '@/shared/components/common/page-error-state'
 import { router } from '@/app/router'
 import { useAuthStore } from '@/app/store'
 import { useIdleTimeout } from '@/shared/hooks/use-idle-timeout'
@@ -40,7 +39,7 @@ function App() {
 
   return (
     <QueryProvider>
-      <ErrorBoundary fallback={<PageErrorState message="Something went wrong" />}>
+      <ErrorBoundary>
         <RouterProvider router={router} />
       </ErrorBoundary>
     </QueryProvider>

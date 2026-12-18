@@ -17,6 +17,10 @@ import {
 } from '@chakra-ui/react'
 import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons'
 import { useTranslation } from 'react-i18next'
+import {
+  ChangePasswordError,
+  type ChangePasswordErrorKind,
+} from '@/features/auth/services/auth-api'
 import { useChangeMyPasswordMutation } from '@/features/auth/services/query/use-auth-queries'
 import { useToast } from '@/shared/hooks/use-toast'
 import { ToastContainer, PageHeader } from '@/shared/components/common'
@@ -31,6 +35,15 @@ interface ChangePasswordForm {
 }
 
 type PasswordField = keyof ChangePasswordForm
+
+const CHANGE_PASSWORD_ERROR_KEYS: Record<ChangePasswordErrorKind, string> = {
+  incorrectCurrentPassword: 'changePassword.incorrectCurrentPassword',
+  unknown: 'changePassword.failed',
+}
+
+function getChangePasswordErrorKey(error: unknown): string {
+  return CHANGE_PASSWORD_ERROR_KEYS[error instanceof ChangePasswordError ? error.kind : 'unknown']
+}
 
 export function ChangePasswordPage() {
   const { t } = useTranslation('common')
@@ -125,8 +138,7 @@ export function ChangePasswordPage() {
           void handleSuccess()
         },
         onError: (err) => {
-          const message = err instanceof Error ? err.message : t('changePassword.failed')
-          toast.addToast(message, 'error')
+          toast.addToast(t(getChangePasswordErrorKey(err)), 'error')
         },
       }
     )

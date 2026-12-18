@@ -1,6 +1,8 @@
 {
   "failedToLoadData": "डेटा लोड करने में विफल। कृपया पुनः प्रयास करें।",
   "failedToLoadDataReload": "डेटा लोड करने में विफल। कृपया पेज पुनः लोड करें।",
+  "invalidDataStructure": "अमान्य डेटा संरचना",
+  "dashboardDataIncomplete": "डैशबोर्ड डेटा अधूरा है",
   "header": {
     "title": "जलसूचक",
     "subtitle": "जल आपूर्ति योजनाओं की परिचालन स्थिति",

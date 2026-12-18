@@ -1,7 +1,27 @@
 {
   "error": {
-    "somethingWentWrong": "Something went wrong"
+    "somethingWentWrong": "Something went wrong",
+    "refreshOrContactSupport": "Please refresh the page or contact support if the problem persists.",
+    "failedToLoadData": "Failed to load data. Please try again.",
+    "tenantConfigLoadFailed": "Failed to load tenant configuration. Please try again or contact support.",
+    "noActiveTenant": "No active tenant found in single-tenant mode. Please check your configuration."
   },
+
+  "sessionExpired": {
+    "title": "Session Expired",
+    "message": "Your session has expired for security reasons. Please sign in again to continue using JalSoochak."
+  },
+
+  "forbidden": {
+    "title": "403 - Unauthorized",
+    "message": "You do not have permission to access this page. If you believe this is a mistake, please contact your system administrator."
+  },
+
+  "notFound": {
+    "title": "404 - Page Not Found",
+    "message": "The page you’re looking for doesn’t exist or may have been moved."
+  },
+
   "loading": "Loading...",
   "optional": "(Optional)",
   "noDataAvailable": "No data available",
@@ -26,7 +46,9 @@
     "delete": "Delete",
     "add": "Add",
     "exportData": "Export Data",
-    "testSend": "Test-Send"
+    "testSend": "Test-Send",
+    "goToDashboard": "Go to Dashboard",
+    "goToLogin": "Go to Login"
   },
 
   "status": {
@@ -169,6 +191,7 @@
     "sameAsCurrent": "New password must differ from current password",
     "success": "Password updated successfully",
     "failed": "Failed to update password",
+    "incorrectCurrentPassword": "Current password is incorrect",
     "hidePassword": "Hide password",
     "showPassword": "Show password"
   },

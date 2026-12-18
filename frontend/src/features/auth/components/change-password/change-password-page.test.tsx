@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, jest, beforeEach } from '@jest/globals'
 import '@/app/i18n'
 import { ChangePasswordPage } from './change-password-page'
+import { ChangePasswordError } from '@/features/auth/services/auth-api'
 import { renderWithProviders } from '@/test/render-with-providers'
 import { ROUTES } from '@/shared/constants/routes'
 
@@ -178,5 +179,28 @@ describe('ChangePasswordPage', () => {
       expect(mockLogout).not.toHaveBeenCalled()
       expect(mockNavigate).not.toHaveBeenCalled()
     })
+  })
+
+  it.each([
+    [
+      new ChangePasswordError('incorrectCurrentPassword', 'Server text'),
+      'Current password is incorrect',
+    ],
+    [new Error('Server text'), 'Failed to update password'],
+  ])('toasts the translated message for %s', async (error, text) => {
+    mockMutate.mockImplementation((_payload: unknown, opts: unknown) => {
+      ;(opts as { onError?: (err: Error) => void })?.onError?.(error)
+    })
+    renderWithProviders(<ChangePasswordPage />)
+    fireEvent.change(screen.getByLabelText(/current password/i), {
+      target: { value: CURRENT_CRED },
+    })
+    fireEvent.change(screen.getByLabelText(/^new password/i), { target: { value: NEW_CRED } })
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), {
+      target: { value: NEW_CRED },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /update password/i }))
+    expect(await screen.findByText(text)).toBeTruthy()
+    expect(screen.queryByText('Server text')).toBeNull()
   })
 })

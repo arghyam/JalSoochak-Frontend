@@ -209,12 +209,102 @@ const LOGIN_ERROR_KIND_BY_STATUS: Partial<Record<number, LoginErrorKind>> = {
   429: 'tooManyAttempts',
 }
 
+/** Invite lookup or activation. */
+export type InviteErrorKind = 'invalidLink' | 'alreadyActivated' | 'unknown'
+
+export class InviteError extends Error {
+  readonly kind: InviteErrorKind
+
+  constructor(kind: InviteErrorKind, message: string) {
+    super(message)
+    this.name = 'InviteError'
+    this.kind = kind
+  }
+}
+
+const INVITE_ERROR_KIND_BY_STATUS: Partial<Record<number, InviteErrorKind>> = {
+  // Invite token invalid, expired, already used, or issued for a different role.
+  400: 'invalidLink',
+  // The invite's State/UT no longer exists.
+  403: 'invalidLink',
+  409: 'alreadyActivated',
+}
+
+export type ResetPasswordErrorKind = 'rejected' | 'unknown'
+
+export class ResetPasswordError extends Error {
+  readonly kind: ResetPasswordErrorKind
+
+  constructor(kind: ResetPasswordErrorKind, message: string) {
+    super(message)
+    this.name = 'ResetPasswordError'
+    this.kind = kind
+  }
+}
+
+const RESET_PASSWORD_ERROR_KIND_BY_STATUS: Partial<Record<number, ResetPasswordErrorKind>> = {
+  // The same 400 for an invalid, expired or used link and a password the identity provider
+  // refuses, so the UI can't tell them apart.
+  400: 'rejected',
+}
+
+export type ChangePasswordErrorKind = 'incorrectCurrentPassword' | 'unknown'
+
+export class ChangePasswordError extends Error {
+  readonly kind: ChangePasswordErrorKind
+
+  constructor(kind: ChangePasswordErrorKind, message: string) {
+    super(message)
+    this.name = 'ChangePasswordError'
+    this.kind = kind
+  }
+}
+
+const CHANGE_PASSWORD_ERROR_KIND_BY_STATUS: Partial<Record<number, ChangePasswordErrorKind>> = {
+  // Reaches the caller after apiClient's refresh-and-retry, which a wrong password survives.
+  401: 'incorrectCurrentPassword',
+}
+
+const REFRESH_URL = '/api/v1/auth/refresh'
+
+/** Classifies a failed request by its HTTP status. The server's message stays English, so it
+ * is kept on the error for debugging only and never shown. */
+function getErrorKind<K extends string>(
+  err: unknown,
+  kindByStatus: Partial<Record<number, K>>
+): K | 'unknown' {
+  // When the session can't be renewed, apiClient rejects with the refresh's own error, whose
+  // status says nothing about the request that triggered it.
+  if (isAxiosError(err) && err.config?.url?.includes(REFRESH_URL)) return 'unknown'
+  const status = isAxiosError(err) ? err.response?.status : undefined
+  return (status === undefined ? undefined : kindByStatus[status]) ?? 'unknown'
+}
+
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 function toLoginError(err: unknown): LoginError {
   if (err instanceof LoginError) return err
-  const message = err instanceof Error ? err.message : String(err)
-  const status = isAxiosError(err) ? err.response?.status : undefined
-  const kind = status === undefined ? undefined : LOGIN_ERROR_KIND_BY_STATUS[status]
-  return new LoginError(kind ?? 'unknown', message)
+  return new LoginError(getErrorKind(err, LOGIN_ERROR_KIND_BY_STATUS), getErrorMessage(err))
+}
+
+function toInviteError(err: unknown): InviteError {
+  return new InviteError(getErrorKind(err, INVITE_ERROR_KIND_BY_STATUS), getErrorMessage(err))
+}
+
+function toResetPasswordError(err: unknown): ResetPasswordError {
+  return new ResetPasswordError(
+    getErrorKind(err, RESET_PASSWORD_ERROR_KIND_BY_STATUS),
+    getErrorMessage(err)
+  )
+}
+
+function toChangePasswordError(err: unknown): ChangePasswordError {
+  return new ChangePasswordError(
+    getErrorKind(err, CHANGE_PASSWORD_ERROR_KIND_BY_STATUS),
+    getErrorMessage(err)
+  )
 }
 
 function buildUserFromTokenResponse(tokenData: TokenResponse): AuthUser {
@@ -251,7 +341,7 @@ export const authApi = {
   },
 
   refresh: async (): Promise<LoginResponse> => {
-    const response = await apiClient.post<ApiResponse<TokenResponse>>('/api/v1/auth/refresh')
+    const response = await apiClient.post<ApiResponse<TokenResponse>>(REFRESH_URL)
     const tokenData = response.data.data
     if (!tokenData.access_token) {
       throw new Error('Invalid token response')
@@ -387,13 +477,7 @@ export const authApi = {
       >('/api/v1/auth/invites', { params: { token } })
       return response.data.data
     } catch (err: unknown) {
-      let message = 'Invalid or expired invite link.'
-      if (isAxiosError(err) && typeof err.response?.data?.message === 'string') {
-        message = err.response.data.message
-      } else if (err instanceof Error) {
-        message = err.message
-      }
-      throw new Error(message)
+      throw toInviteError(err)
     }
   },
 
@@ -437,13 +521,7 @@ export const authApi = {
     try {
       await apiClient.patch('/api/v1/users/me/password', payload)
     } catch (err: unknown) {
-      let message = 'Failed to update password.'
-      if (isAxiosError(err) && typeof err.response?.data?.message === 'string') {
-        message = err.response.data.message
-      } else if (err instanceof Error) {
-        message = err.message
-      }
-      throw new Error(message)
+      throw toChangePasswordError(err)
     }
   },
 
@@ -469,13 +547,7 @@ export const authApi = {
         accessToken: tokenData.access_token,
       }
     } catch (err: unknown) {
-      let message = 'Failed to activate account.'
-      if (isAxiosError(err) && typeof err.response?.data?.message === 'string') {
-        message = err.response.data.message
-      } else if (err instanceof Error) {
-        message = err.message
-      }
-      throw new Error(message)
+      throw toInviteError(err)
     }
   },
 
@@ -502,13 +574,7 @@ export const authApi = {
     try {
       await apiClient.post('/api/v1/auth/reset-password', payload)
     } catch (err: unknown) {
-      let message = 'Failed to reset password.'
-      if (isAxiosError(err) && typeof err.response?.data?.message === 'string') {
-        message = err.response.data.message
-      } else if (err instanceof Error) {
-        message = err.message
-      }
-      throw new Error(message)
+      throw toResetPasswordError(err)
     }
   },
 }

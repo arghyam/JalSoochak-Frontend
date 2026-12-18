@@ -52,7 +52,6 @@ export function ViewStateUTAdminPage() {
       data={adminQuery.data ?? null}
       isLoading={adminQuery.isLoading}
       isError={adminQuery.isError}
-      error={adminQuery.error instanceof Error ? adminQuery.error : null}
       onRefetch={() => adminQuery.refetch()}
       routes={routes}
       labels={labels}

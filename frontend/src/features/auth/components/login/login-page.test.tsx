@@ -36,6 +36,16 @@ describe('LoginPage', () => {
     expect(await screen.findByText('Email is required.')).toBeInTheDocument()
   })
 
+  it('shows translated invalid email and password required messages', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<LoginPage />)
+    await user.type(screen.getByPlaceholderText('Enter your email'), 'not-an-email')
+    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument()
+    expect(screen.getByText('Password is required.')).toBeInTheDocument()
+    expect(mockLogin).not.toHaveBeenCalled()
+  })
+
   it('submits valid credentials and navigates', async () => {
     mockLogin.mockResolvedValue('/next')
     const user = userEvent.setup()

@@ -50,7 +50,6 @@ export function ViewSuperUserPage() {
       data={userQuery.data ?? null}
       isLoading={userQuery.isLoading}
       isError={userQuery.isError}
-      error={userQuery.error instanceof Error ? userQuery.error : null}
       onRefetch={() => userQuery.refetch()}
       routes={routes}
       labels={labels}

@@ -1,6 +1,9 @@
 import { Box, Flex, Heading, Text } from '@chakra-ui/react'
+import { useTranslation } from 'react-i18next'
 
 export function ForbiddenPage() {
+  const { t } = useTranslation()
+
   return (
     <Flex minH="100vh" align="center" justify="center" bg="gray.50">
       <Box
@@ -13,12 +16,11 @@ export function ForbiddenPage() {
         boxShadow="sm"
       >
         <Heading fontSize="3xl" fontWeight="bold" color="red.600">
-          403 - Unauthorized
+          {t('forbidden.title')}
         </Heading>
 
         <Text mt={3} fontSize="sm" color="gray.600">
-          You do not have permission to access this page. If you believe this is a mistake, please
-          contact your system administrator.
+          {t('forbidden.message')}
         </Text>
       </Box>
     </Flex>

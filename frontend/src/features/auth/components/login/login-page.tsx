@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   Box,
   Flex,
@@ -35,12 +36,14 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 type LoginLocationState = { passwordChanged?: boolean } | null
 
-const loginSchema = z.object({
-  email: z.string().min(1, 'Email is required.').email('Enter a valid email address.'),
-  password: z.string().min(1, 'Password is required.'),
-})
+function buildLoginSchema(t: TFunction<'auth'>) {
+  return z.object({
+    email: z.string().min(1, t('login.emailRequired')).email(t('login.invalidEmail')),
+    password: z.string().min(1, t('login.passwordRequired')),
+  })
+}
 
-type LoginFormValues = z.infer<typeof loginSchema>
+type LoginFormValues = z.infer<ReturnType<typeof buildLoginSchema>>
 
 const LOGIN_ERROR_KEYS: Record<LoginErrorKind, string> = {
   invalidCredentials: 'login.invalidCredentials',
@@ -71,6 +74,8 @@ export function LoginPage() {
     error: captchaError,
     setError: setCaptchaError,
   } = useRecaptcha()
+
+  const loginSchema = useMemo(() => buildLoginSchema(t), [t])
 
   const {
     register,
