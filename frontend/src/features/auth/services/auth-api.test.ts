@@ -427,6 +427,17 @@ describe('authApi', () => {
     expect((error as ChangePasswordError).kind).toBe(kind)
   })
 
+  it('changeMyPassword maps a 401 from a failed session refresh to an unknown ChangePasswordError', async () => {
+    const refreshError = axiosErrorWithStatus(401)
+    refreshError.config = { url: '/api/v1/auth/refresh' } as never
+    mockedClient.patch.mockRejectedValueOnce(refreshError)
+    const error = await authApi
+      .changeMyPassword({ currentPassword: 'a', newPassword: 'b' })
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ChangePasswordError)
+    expect((error as ChangePasswordError).kind).toBe('unknown')
+  })
+
   it('changeMyPassword patches endpoint', async () => {
     mockedClient.patch.mockResolvedValueOnce({} as never)
     await authApi.changeMyPassword({

@@ -265,12 +265,17 @@ const CHANGE_PASSWORD_ERROR_KIND_BY_STATUS: Partial<Record<number, ChangePasswor
   401: 'incorrectCurrentPassword',
 }
 
+const REFRESH_URL = '/api/v1/auth/refresh'
+
 /** Classifies a failed request by its HTTP status. The server's message stays English, so it
  * is kept on the error for debugging only and never shown. */
 function getErrorKind<K extends string>(
   err: unknown,
   kindByStatus: Partial<Record<number, K>>
 ): K | 'unknown' {
+  // When the session can't be renewed, apiClient rejects with the refresh's own error, whose
+  // status says nothing about the request that triggered it.
+  if (isAxiosError(err) && err.config?.url?.includes(REFRESH_URL)) return 'unknown'
   const status = isAxiosError(err) ? err.response?.status : undefined
   return (status === undefined ? undefined : kindByStatus[status]) ?? 'unknown'
 }
@@ -336,7 +341,7 @@ export const authApi = {
   },
 
   refresh: async (): Promise<LoginResponse> => {
-    const response = await apiClient.post<ApiResponse<TokenResponse>>('/api/v1/auth/refresh')
+    const response = await apiClient.post<ApiResponse<TokenResponse>>(REFRESH_URL)
     const tokenData = response.data.data
     if (!tokenData.access_token) {
       throw new Error('Invalid token response')
