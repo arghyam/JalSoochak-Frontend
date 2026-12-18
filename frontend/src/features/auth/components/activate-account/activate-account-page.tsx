@@ -18,7 +18,8 @@ import {
   useMediaQuery,
 } from '@chakra-ui/react'
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai'
-import { authApi } from '@/features/auth/services/auth-api'
+import { useTranslation } from 'react-i18next'
+import { authApi, InviteError, type InviteErrorKind } from '@/features/auth/services/auth-api'
 import { AuthSideImage } from '@/features/auth/components/signup/auth-side-image'
 import { ToastContainer } from '@/shared/components/common'
 import { useToast } from '@/shared/hooks/use-toast'
@@ -28,7 +29,24 @@ import jalsoochakLogo from '@/assets/media/logo.svg'
 type FetchState = 'loading' | 'ready' | 'error'
 type Step = 'password' | 'profile'
 
+const INVITE_LOOKUP_ERROR_KEYS: Record<InviteErrorKind, string> = {
+  invalidLink: 'activateAccount.invalidLink',
+  alreadyActivated: 'activateAccount.alreadyActivated',
+  unknown: 'common:error.somethingWentWrong',
+}
+
+const ACTIVATION_ERROR_KEYS: Record<InviteErrorKind, string> = {
+  invalidLink: 'activateAccount.invalidLink',
+  alreadyActivated: 'activateAccount.alreadyActivated',
+  unknown: 'activateAccount.activateFailed',
+}
+
+function getInviteErrorKind(error: unknown): InviteErrorKind {
+  return error instanceof InviteError ? error.kind : 'unknown'
+}
+
 export function AccountActivationPage() {
+  const { t } = useTranslation(['auth', 'common'])
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const toast = useToast()
@@ -39,7 +57,7 @@ export function AccountActivationPage() {
   const setFromActivation = useAuthStore((state) => state.setFromActivation)
 
   const [fetchState, setFetchState] = useState<FetchState>('loading')
-  const [fetchError, setFetchError] = useState('')
+  const [fetchErrorKey, setFetchErrorKey] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
 
   const [step, setStep] = useState<Step>('password')
@@ -57,10 +75,13 @@ export function AccountActivationPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
-    document.title = 'Activate Account | JalSoochak'
+    document.title = t('activateAccount.pageTitle')
+  }, [t])
+
+  useEffect(() => {
     if (!token) {
       setFetchState('error')
-      setFetchError('Invalid or expired invite link.')
+      setFetchErrorKey(INVITE_LOOKUP_ERROR_KEYS.invalidLink)
       return
     }
     let cancelled = false
@@ -78,7 +99,7 @@ export function AccountActivationPage() {
       .catch((e: unknown) => {
         if (!cancelled) {
           setFetchState('error')
-          setFetchError(e instanceof Error ? e.message : 'Invalid or expired invite link.')
+          setFetchErrorKey(INVITE_LOOKUP_ERROR_KEYS[getInviteErrorKind(e)])
         }
       })
     return () => {
@@ -119,12 +140,11 @@ export function AccountActivationPage() {
         phoneNumber,
         password,
       })
-      toast.addToast('Account activated successfully.', 'success')
+      toast.addToast(t('activateAccount.activatedSuccess'), 'success')
       const redirectPath = setFromActivation(loginResponse)
       setTimeout(() => navigate(redirectPath), 1000)
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'Failed to activate account.'
-      toast.addToast(message, 'error')
+      toast.addToast(t(ACTIVATION_ERROR_KEYS[getInviteErrorKind(e)]), 'error')
     } finally {
       setIsSubmitting(false)
     }
@@ -139,6 +159,7 @@ export function AccountActivationPage() {
     toast,
     navigate,
     setFromActivation,
+    t,
   ])
 
   const renderContent = () => {
@@ -146,7 +167,7 @@ export function AccountActivationPage() {
       return (
         <>
           <Text textStyle="h5" fontWeight="600" mb="0.25rem">
-            Activate Account
+            {t('activateAccount.title')}
           </Text>
           <Flex justify="center" align="center" py={8}>
             <Spinner size="lg" color="primary.500" />
@@ -159,10 +180,10 @@ export function AccountActivationPage() {
       return (
         <>
           <Text textStyle="h5" fontWeight="600" mb="0.25rem">
-            Activate Account
+            {t('activateAccount.title')}
           </Text>
-          <Text textStyle="bodyText5" color="error.500" mt="0.5rem">
-            {fetchError}
+          <Text role="alert" textStyle="bodyText5" color="error.500" mt="0.5rem">
+            {t(fetchErrorKey)}
           </Text>
         </>
       )
@@ -172,16 +193,16 @@ export function AccountActivationPage() {
       return (
         <>
           <Text textStyle="h5" fontWeight="600" mb="0.25rem">
-            Activate Account
+            {t('activateAccount.title')}
           </Text>
           <Text textStyle="bodyText5" fontWeight="400" mb="1.25rem">
-            Create a password to proceed.
+            {t('activateAccount.passwordSubtitle')}
           </Text>
 
           <FormControl mb="1rem">
             <FormLabel>
               <Text textStyle="bodyText6" mb="4px" color="neutral.300">
-                Email address
+                {t('activateAccount.emailLabel')}
               </Text>
             </FormLabel>
             <Input
@@ -201,7 +222,7 @@ export function AccountActivationPage() {
           <FormControl mt="1rem" mb="1rem">
             <FormLabel>
               <Text textStyle="bodyText6" mb="4px">
-                Create password
+                {t('activateAccount.createPasswordLabel')}
                 <Text as="span" color="error.500">
                   {' '}
                   *
@@ -211,7 +232,7 @@ export function AccountActivationPage() {
             <InputGroup>
               <Input
                 type={showPassword ? 'text' : 'password'}
-                placeholder="Enter your password"
+                placeholder={t('activateAccount.passwordPlaceholder')}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -234,7 +255,11 @@ export function AccountActivationPage() {
                   alignItems="center"
                   justifyContent="center"
                   onClick={() => setShowPassword((p) => !p)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={
+                    showPassword
+                      ? t('activateAccount.hidePassword')
+                      : t('activateAccount.showPassword')
+                  }
                   _hover={{ bg: 'transparent' }}
                   _active={{ bg: 'transparent' }}
                 >
@@ -251,7 +276,7 @@ export function AccountActivationPage() {
           <FormControl mt="1rem" isInvalid={!isPasswordMatch && !!confirmPassword}>
             <FormLabel>
               <Text textStyle="bodyText6" mb="4px">
-                Confirm password
+                {t('activateAccount.confirmPasswordLabel')}
                 <Text as="span" color="error.500">
                   {' '}
                   *
@@ -261,7 +286,7 @@ export function AccountActivationPage() {
             <InputGroup>
               <Input
                 type={showConfirm ? 'text' : 'password'}
-                placeholder="Re-enter your password"
+                placeholder={t('activateAccount.confirmPasswordPlaceholder')}
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -284,7 +309,11 @@ export function AccountActivationPage() {
                   alignItems="center"
                   justifyContent="center"
                   onClick={() => setShowConfirm((p) => !p)}
-                  aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                  aria-label={
+                    showConfirm
+                      ? t('activateAccount.hideConfirmPassword')
+                      : t('activateAccount.showConfirmPassword')
+                  }
                   _hover={{ bg: 'transparent' }}
                   _active={{ bg: 'transparent' }}
                 >
@@ -296,7 +325,7 @@ export function AccountActivationPage() {
                 </Button>
               </InputRightElement>
             </InputGroup>
-            <FormErrorMessage>Passwords do not match.</FormErrorMessage>
+            <FormErrorMessage>{t('activateAccount.passwordMismatch')}</FormErrorMessage>
           </FormControl>
 
           {password.length > 0 && !isPasswordValid ? (
@@ -308,11 +337,11 @@ export function AccountActivationPage() {
               pl="18px"
               styleType="disc"
             >
-              {!hasMinLength && <ListItem>Be at least 8 characters long.</ListItem>}
-              {!hasUppercase && <ListItem>Include at least 1 uppercase letter.</ListItem>}
-              {!hasLowercase && <ListItem>Include at least 1 lowercase letter.</ListItem>}
-              {!hasNumber && <ListItem>Include at least 1 number.</ListItem>}
-              {!hasSpecialChar && <ListItem>Include at least 1 special character.</ListItem>}
+              {!hasMinLength && <ListItem>{t('activateAccount.passwordMinLength')}</ListItem>}
+              {!hasUppercase && <ListItem>{t('activateAccount.passwordUppercase')}</ListItem>}
+              {!hasLowercase && <ListItem>{t('activateAccount.passwordLowercase')}</ListItem>}
+              {!hasNumber && <ListItem>{t('activateAccount.passwordNumber')}</ListItem>}
+              {!hasSpecialChar && <ListItem>{t('activateAccount.passwordSpecial')}</ListItem>}
             </List>
           ) : null}
 
@@ -324,7 +353,7 @@ export function AccountActivationPage() {
             isDisabled={!canProceedToProfile}
             onClick={handleNext}
           >
-            Next
+            {t('activateAccount.nextButton')}
           </Button>
         </>
       )
@@ -333,20 +362,20 @@ export function AccountActivationPage() {
     return (
       <>
         <Text textStyle="h5" fontWeight="600" mb="0.25rem">
-          Complete your profile
+          {t('activateAccount.profileTitle')}
         </Text>
         <Text textStyle="bodyText5" fontWeight="400" mb="1.25rem">
-          Enter your details to activate your account.
+          {t('activateAccount.profileSubtitle')}
         </Text>
 
         <FormControl mb="1rem" isRequired>
           <FormLabel textStyle="bodyText6" mb="4px">
-            First name
+            {t('activateAccount.firstNameLabel')}
           </FormLabel>
           <Input
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
-            placeholder="Enter first name"
+            placeholder={t('activateAccount.firstNamePlaceholder')}
             h="36px"
             px="12px"
             py="8px"
@@ -360,12 +389,12 @@ export function AccountActivationPage() {
 
         <FormControl mb="1rem" isRequired>
           <FormLabel textStyle="bodyText6" mb="4px">
-            Last name
+            {t('activateAccount.lastNameLabel')}
           </FormLabel>
           <Input
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
-            placeholder="Enter last name"
+            placeholder={t('activateAccount.lastNamePlaceholder')}
             h="36px"
             px="12px"
             py="8px"
@@ -379,7 +408,7 @@ export function AccountActivationPage() {
 
         <FormControl mb="1rem" isRequired isInvalid={phoneNumber.length > 0 && !isPhoneValid}>
           <FormLabel textStyle="bodyText6" mb="4px">
-            Phone number
+            {t('activateAccount.phoneLabel')}
           </FormLabel>
           <Input
             type="tel"
@@ -388,7 +417,7 @@ export function AccountActivationPage() {
               const val = e.target.value.replace(/\D/g, '')
               if (val.length <= 10) setPhoneNumber(val)
             }}
-            placeholder="10-digit mobile number"
+            placeholder={t('activateAccount.phonePlaceholder')}
             inputMode="numeric"
             h="36px"
             px="12px"
@@ -399,7 +428,7 @@ export function AccountActivationPage() {
             fontSize="sm"
             focusBorderColor="primary.500"
           />
-          <FormErrorMessage>Enter a valid 10-digit phone number.</FormErrorMessage>
+          <FormErrorMessage>{t('activateAccount.invalidPhone')}</FormErrorMessage>
         </FormControl>
 
         <Button
@@ -411,7 +440,7 @@ export function AccountActivationPage() {
           pl={0}
           _hover={{ bg: 'transparent', textDecoration: 'underline' }}
         >
-          ← Back
+          {t('activateAccount.backButton')}
         </Button>
 
         <Button
@@ -420,11 +449,11 @@ export function AccountActivationPage() {
           fontWeight="600"
           isDisabled={!canActivate || isSubmitting}
           isLoading={isSubmitting}
-          loadingText="Activating..."
+          loadingText={t('activateAccount.activatingText')}
           _loading={{ bg: 'primary.500', color: 'white' }}
           onClick={() => void handleActivate()}
         >
-          Activate Account
+          {t('activateAccount.activateButton')}
         </Button>
       </>
     )

@@ -169,6 +169,7 @@
     "sameAsCurrent": "New password must differ from current password",
     "success": "Password updated successfully",
     "failed": "Failed to update password",
+    "incorrectCurrentPassword": "Current password is incorrect",
     "hidePassword": "Hide password",
     "showPassword": "Show password"
   },

@@ -1,6 +1,14 @@
 import { describe, expect, it, jest, afterEach } from '@jest/globals'
 import { AxiosError } from 'axios'
-import { authApi, buildSetPasswordRequest, buildUpdateProfileRequest, LoginError } from './auth-api'
+import {
+  authApi,
+  buildSetPasswordRequest,
+  buildUpdateProfileRequest,
+  ChangePasswordError,
+  InviteError,
+  LoginError,
+  ResetPasswordError,
+} from './auth-api'
 import apiClient from '@/shared/lib/axios'
 
 jest.mock('@/shared/lib/axios', () => ({
@@ -20,6 +28,12 @@ const tokenPayload = {
   tenant_id: 't1',
   tenant_code: 'TC',
   name: 'Test User',
+}
+
+function axiosErrorWithStatus(status: number): AxiosError {
+  const err = new AxiosError('Request failed')
+  err.response = { data: { message: 'Server text' }, status } as never
+  return err
 }
 
 describe('authApi', () => {
@@ -350,11 +364,23 @@ describe('authApi', () => {
     })
   })
 
-  it('getInviteInfo maps backend message', async () => {
-    const err = new AxiosError('x')
-    err.response = { data: { message: 'Expired' }, status: 400 } as never
-    mockedClient.get.mockRejectedValueOnce(err)
-    await expect(authApi.getInviteInfo('bad')).rejects.toThrow('Expired')
+  it.each([
+    [400, 'invalidLink'],
+    [403, 'invalidLink'],
+    [409, 'alreadyActivated'],
+    [500, 'unknown'],
+  ] as const)('getInviteInfo maps HTTP %i to a %s InviteError', async (status, kind) => {
+    mockedClient.get.mockRejectedValueOnce(axiosErrorWithStatus(status))
+    const error = await authApi.getInviteInfo('bad').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(InviteError)
+    expect((error as InviteError).kind).toBe(kind)
+  })
+
+  it('getInviteInfo maps a network failure to an unknown InviteError', async () => {
+    mockedClient.get.mockRejectedValueOnce(new Error('Network Error'))
+    const error = await authApi.getInviteInfo('bad').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(InviteError)
+    expect((error as InviteError).kind).toBe('unknown')
   })
 
   it('getMyProfile unwraps ApiResponse', async () => {
@@ -389,6 +415,18 @@ describe('authApi', () => {
     await expect(authApi.updateMyProfile({ firstName: 'G' })).resolves.toEqual(me)
   })
 
+  it.each([
+    [401, 'incorrectCurrentPassword'],
+    [400, 'unknown'],
+  ] as const)('changeMyPassword maps HTTP %i to a %s ChangePasswordError', async (status, kind) => {
+    mockedClient.patch.mockRejectedValueOnce(axiosErrorWithStatus(status))
+    const error = await authApi
+      .changeMyPassword({ currentPassword: 'a', newPassword: 'b' })
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ChangePasswordError)
+    expect((error as ChangePasswordError).kind).toBe(kind)
+  })
+
   it('changeMyPassword patches endpoint', async () => {
     mockedClient.patch.mockResolvedValueOnce({} as never)
     await authApi.changeMyPassword({
@@ -417,30 +455,37 @@ describe('authApi', () => {
     mockedClient.post.mockResolvedValueOnce({
       data: { data: { ...tokenPayload, access_token: '' } },
     } as never)
-    await expect(
-      authApi.activateAccount({
+    const error = await authApi
+      .activateAccount({
         inviteToken: 't',
         firstName: 'A',
         lastName: 'B',
         phoneNumber: '1',
         password: 'p',
       })
-    ).rejects.toThrow('Invalid activation response')
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(InviteError)
+    expect((error as InviteError).kind).toBe('unknown')
+    expect((error as InviteError).message).toBe('Invalid activation response')
   })
 
-  it('activateAccount maps axios error', async () => {
-    const err = new AxiosError('x')
-    err.response = { data: { message: 'Bad token' }, status: 400 } as never
-    mockedClient.post.mockRejectedValueOnce(err)
-    await expect(
-      authApi.activateAccount({
+  it.each([
+    [400, 'invalidLink'],
+    [409, 'alreadyActivated'],
+    [500, 'unknown'],
+  ] as const)('activateAccount maps HTTP %i to a %s InviteError', async (status, kind) => {
+    mockedClient.post.mockRejectedValueOnce(axiosErrorWithStatus(status))
+    const error = await authApi
+      .activateAccount({
         inviteToken: 't',
         firstName: 'A',
         lastName: 'B',
         phoneNumber: '1',
         password: 'p',
       })
-    ).rejects.toThrow('Bad token')
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(InviteError)
+    expect((error as InviteError).kind).toBe(kind)
   })
 
   it('forgotPassword error path uses axios message', async () => {
@@ -459,13 +504,16 @@ describe('authApi', () => {
     })
   })
 
-  it('resetPassword maps errors', async () => {
-    const err = new AxiosError('x')
-    err.response = { data: { message: 'Invalid token' }, status: 400 } as never
-    mockedClient.post.mockRejectedValueOnce(err)
-    await expect(authApi.resetPassword({ token: 't', newPassword: 'n' })).rejects.toThrow(
-      'Invalid token'
-    )
+  it.each([
+    [400, 'rejected'],
+    [500, 'unknown'],
+  ] as const)('resetPassword maps HTTP %i to a %s ResetPasswordError', async (status, kind) => {
+    mockedClient.post.mockRejectedValueOnce(axiosErrorWithStatus(status))
+    const error = await authApi
+      .resetPassword({ token: 't', newPassword: 'n' })
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ResetPasswordError)
+    expect((error as ResetPasswordError).kind).toBe(kind)
   })
 
   it('forgotPassword completes when post succeeds', async () => {

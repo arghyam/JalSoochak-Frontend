@@ -15,12 +15,25 @@ import {
 } from '@chakra-ui/react'
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai'
 import { useSearchParams, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import jalsoochakLogo from '@/assets/media/logo.svg'
 import { AuthSideImage } from '@/features/auth/components/signup/auth-side-image'
+import { ResetPasswordError, type ResetPasswordErrorKind } from '@/features/auth/services/auth-api'
 import { useResetPasswordMutation } from '@/features/auth/services/query/use-auth-queries'
 import { ROUTES } from '@/shared/constants/routes'
+import { isValidPassword } from '@/shared/utils/validation'
+
+const RESET_PASSWORD_ERROR_KEYS: Record<ResetPasswordErrorKind, string> = {
+  rejected: 'resetPassword.rejected',
+  unknown: 'resetPassword.resetFailed',
+}
+
+function getResetPasswordErrorKey(error: unknown): string {
+  return RESET_PASSWORD_ERROR_KEYS[error instanceof ResetPasswordError ? error.kind : 'unknown']
+}
 
 export function ResetPasswordPage() {
+  const { t } = useTranslation(['auth', 'common'])
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [showBannerImage] = useMediaQuery('(min-width: 992px)')
@@ -31,21 +44,23 @@ export function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [confirmError, setConfirmError] = useState('')
-  const [apiError, setApiError] = useState('')
+  const [apiErrorKey, setApiErrorKey] = useState<string | null>(null)
 
   const resetPasswordMutation = useResetPasswordMutation()
 
   const isPasswordMatch = newPassword === confirmPassword
-  const canSubmit =
-    newPassword.trim().length > 0 && confirmPassword.trim().length > 0 && isPasswordMatch
+  // Mirrors the backend policy: its 400 doesn't say whether the password or the link was refused.
+  const isNewPasswordValid = isValidPassword(newPassword.trim())
+  const showPasswordPolicyError = newPassword.length > 0 && !isNewPasswordValid
+  const canSubmit = isNewPasswordValid && confirmPassword.trim().length > 0 && isPasswordMatch
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     if (!isPasswordMatch) {
-      setConfirmError('Passwords do not match.')
+      setConfirmError(t('resetPassword.passwordMismatch'))
       return
     }
-    setApiError('')
+    setApiErrorKey(null)
 
     resetPasswordMutation.mutate(
       { token, newPassword: newPassword.trim() },
@@ -54,8 +69,7 @@ export function ResetPasswordPage() {
           void navigate(ROUTES.LOGIN, { state: { passwordReset: true } })
         },
         onError: (err) => {
-          const message = err instanceof Error ? err.message : 'Failed to reset password.'
-          setApiError(message)
+          setApiErrorKey(getResetPasswordErrorKey(err))
         },
       }
     )
@@ -82,13 +96,13 @@ export function ResetPasswordPage() {
               mx="auto"
             />
             <Text textStyle="h5" mb={3} color="error.500">
-              Invalid Reset Link
+              {t('resetPassword.invalidLinkTitle')}
             </Text>
             <Text textStyle="bodyText5" color="neutral.600" mb={6}>
-              This reset link is invalid or has expired. Please request a new one.
+              {t('resetPassword.invalidLinkMessage')}
             </Text>
             <Button variant="primary" w="full" onClick={() => void navigate(ROUTES.LOGIN)}>
-              Back to Login
+              {t('resetPassword.backToLogin')}
             </Button>
           </Box>
         </Flex>
@@ -122,14 +136,14 @@ export function ResetPasswordPage() {
           <Flex flex="1" align="center" justify="center">
             <Box w="360px">
               <Text textStyle="h5" mb={3}>
-                Reset password
+                {t('resetPassword.title')}
               </Text>
 
               <Box as="form" onSubmit={handleSubmit}>
                 <Flex direction="column" gap="1.5rem">
-                  <FormControl isRequired isInvalid={showConfirmPassword && !!confirmError}>
+                  <FormControl isRequired isInvalid={showPasswordPolicyError}>
                     <FormLabel textStyle="bodyText6" mb="4px">
-                      New password{' '}
+                      {t('resetPassword.newPasswordLabel')}{' '}
                       <Text as="span" color="error.500">
                         *
                       </Text>
@@ -137,7 +151,7 @@ export function ResetPasswordPage() {
                     <InputGroup>
                       <Input
                         type={showNewPassword ? 'text' : 'password'}
-                        placeholder="Enter new password"
+                        placeholder={t('resetPassword.newPasswordPlaceholder')}
                         autoComplete="new-password"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
@@ -160,7 +174,11 @@ export function ResetPasswordPage() {
                           alignItems="center"
                           justifyContent="center"
                           onClick={() => setShowNewPassword((prev) => !prev)}
-                          aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                          aria-label={
+                            showNewPassword
+                              ? t('resetPassword.hidePassword')
+                              : t('resetPassword.showPassword')
+                          }
                           _hover={{ bg: 'transparent' }}
                           _active={{ bg: 'transparent' }}
                         >
@@ -172,11 +190,12 @@ export function ResetPasswordPage() {
                         </Button>
                       </InputRightElement>
                     </InputGroup>
+                    <FormErrorMessage>{t('common:validation.passwordComplexity')}</FormErrorMessage>
                   </FormControl>
 
                   <FormControl isRequired isInvalid={!!confirmError}>
                     <FormLabel textStyle="bodyText6" mb="4px">
-                      Confirm new password{' '}
+                      {t('resetPassword.confirmPasswordLabel')}{' '}
                       <Text as="span" color="error.500">
                         *
                       </Text>
@@ -184,7 +203,7 @@ export function ResetPasswordPage() {
                     <InputGroup>
                       <Input
                         type={showConfirmPassword ? 'text' : 'password'}
-                        placeholder="Confirm new password"
+                        placeholder={t('resetPassword.confirmPasswordPlaceholder')}
                         autoComplete="new-password"
                         value={confirmPassword}
                         onChange={(e) => {
@@ -210,7 +229,11 @@ export function ResetPasswordPage() {
                           alignItems="center"
                           justifyContent="center"
                           onClick={() => setShowConfirmPassword((prev) => !prev)}
-                          aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                          aria-label={
+                            showConfirmPassword
+                              ? t('resetPassword.hidePassword')
+                              : t('resetPassword.showPassword')
+                          }
                           _hover={{ bg: 'transparent' }}
                           _active={{ bg: 'transparent' }}
                         >
@@ -227,13 +250,13 @@ export function ResetPasswordPage() {
 
                   {!isPasswordMatch && confirmPassword && !confirmError ? (
                     <Text mt="-8px" fontSize="sm" color="error.500">
-                      Passwords do not match.
+                      {t('resetPassword.passwordMismatch')}
                     </Text>
                   ) : null}
 
-                  {apiError && (
-                    <Text fontSize="sm" color="error.500">
-                      {apiError}
+                  {apiErrorKey && (
+                    <Text role="alert" fontSize="sm" color="error.500">
+                      {t(apiErrorKey)}
                     </Text>
                   )}
 
@@ -244,10 +267,10 @@ export function ResetPasswordPage() {
                     fontWeight="600"
                     isDisabled={!canSubmit || resetPasswordMutation.isPending}
                     isLoading={resetPasswordMutation.isPending}
-                    loadingText="Resetting..."
+                    loadingText={t('resetPassword.resettingText')}
                     _loading={{ bg: 'primary.500', color: 'white' }}
                   >
-                    Reset Password
+                    {t('resetPassword.submitButton')}
                   </Button>
                 </Flex>
               </Box>

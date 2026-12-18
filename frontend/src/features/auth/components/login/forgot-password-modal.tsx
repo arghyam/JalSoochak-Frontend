@@ -74,10 +74,9 @@ export function ForgotPasswordModal({ isOpen, onClose }: ForgotPasswordModalProp
         onSuccess: () => {
           setIsSuccess(true)
         },
-        onError: (err) => {
+        onError: () => {
           resetCaptcha()
-          const message = err instanceof Error ? err.message : t('forgotPassword.sendFailed')
-          setEmailError(message)
+          setEmailError(t('forgotPassword.sendFailed'))
         },
       }
     )
