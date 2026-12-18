@@ -23,7 +23,6 @@ export interface UserAdminViewPageProps {
   readonly data: UserAdminData | null
   readonly isLoading: boolean
   readonly isError: boolean
-  readonly error?: Error | null
   readonly onRefetch: () => void
   readonly routes: UserAdminRoutes
   readonly labels: UserAdminViewLabels
@@ -34,7 +33,6 @@ export function UserAdminViewPage({
   data,
   isLoading,
   isError,
-  error,
   onRefetch,
   routes,
   labels,
@@ -71,7 +69,7 @@ export function UserAdminViewPage({
   }
 
   if (isError) {
-    const errorMessage = error instanceof Error ? error.message : t('toast.failedToLoad')
+    const errorMessage = t('error.failedToLoadData')
     return (
       <Box w="full">
         <PageHeader>

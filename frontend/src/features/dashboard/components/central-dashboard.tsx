@@ -625,10 +625,10 @@ export function CentralDashboard({
       <Flex h="100vh" align="center" justify="center">
         <Box textAlign="center">
           <Heading fontSize="2xl" fontWeight="bold" color="red.600">
-            Invalid data structure
+            {t('invalidDataStructure')}
           </Heading>
           <Text mt={2} color="gray.600">
-            Dashboard data is incomplete
+            {t('dashboardDataIncomplete')}
           </Text>
         </Box>
       </Flex>

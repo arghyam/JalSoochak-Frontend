@@ -25,6 +25,7 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>
     )
     expect(screen.getByRole('heading', { name: /something went wrong/i })).toBeInTheDocument()
+    expect(screen.getByText(/please refresh the page/i)).toBeInTheDocument()
   })
 
   it('renders custom fallback when provided', () => {

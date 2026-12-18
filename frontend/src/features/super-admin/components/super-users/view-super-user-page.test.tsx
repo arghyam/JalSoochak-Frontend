@@ -99,7 +99,8 @@ describe('ViewSuperUserPage', () => {
       refetch: jest.fn(),
     })
     renderWithProviders(<ViewSuperUserPage />)
-    expect(screen.getByText('Failed to fetch user')).toBeTruthy()
+    expect(screen.getByText('Failed to load data. Please try again.')).toBeTruthy()
+    expect(screen.queryByText('Failed to fetch user')).toBeNull()
     expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy()
   })
 

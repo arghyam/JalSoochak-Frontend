@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom'
 import { Box, Flex, Heading, Text, Button, Stack } from '@chakra-ui/react'
+import { useTranslation } from 'react-i18next'
 import { ROUTES } from '@/shared/constants/routes'
 
 export function NotFoundPage() {
+  const { t } = useTranslation()
+
   return (
     <Flex minH="100vh" align="center" justify="center" bg="gray.50">
       <Box
@@ -15,20 +18,20 @@ export function NotFoundPage() {
         boxShadow="sm"
       >
         <Heading as="h1" fontSize="3xl" fontWeight="bold" color="gray.900">
-          404 - Page Not Found
+          {t('notFound.title')}
         </Heading>
 
         <Text mt={3} fontSize="sm" color="gray.600">
-          The page you’re looking for doesn’t exist or may have been moved.
+          {t('notFound.message')}
         </Text>
 
         <Stack mt={6} direction="row" spacing={3} justify="center">
           <Button as={Link} to={ROUTES.DASHBOARD} colorScheme="blue" size="sm">
-            Go to Dashboard
+            {t('button.goToDashboard')}
           </Button>
 
           <Button as={Link} to={ROUTES.LOGIN} variant="outline" size="sm">
-            Go to Login
+            {t('button.goToLogin')}
           </Button>
         </Stack>
       </Box>

@@ -1,6 +1,8 @@
 {
   "failedToLoadData": "ডাটা লোড কৰিব পৰা নগ'ল। অনুগ্ৰহ কৰি পুনৰ চেষ্টা কৰক।",
   "failedToLoadDataReload": "ডাটা লোড কৰিব পৰা নগ'ল। অনুগ্ৰহ কৰি পৃষ্ঠাটো পুনৰ লোড কৰক।",
+  "invalidDataStructure": "অবৈধ ডাটা গাঁথনি",
+  "dashboardDataIncomplete": "ডেচবৰ্ডৰ ডাটা অসম্পূৰ্ণ",
   "header": {
     "title": "JalSoochak",
     "subtitle": "ৰাষ্ট্ৰীয় গ্ৰামীণ পানীয় পানী যোগান ডেচবৰ্ড",

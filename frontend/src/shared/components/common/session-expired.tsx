@@ -1,8 +1,10 @@
 import { Link, useLocation } from 'react-router-dom'
 import { Box, Flex, Heading, Text, Button } from '@chakra-ui/react'
+import { useTranslation } from 'react-i18next'
 import { ROUTES } from '@/shared/constants/routes'
 
 export function SessionExpiredPage() {
+  const { t } = useTranslation()
   const location = useLocation()
   const isStaffArea = location.pathname === '/staff' || location.pathname.startsWith('/staff/')
   const loginRoute = isStaffArea ? ROUTES.STAFF_LOGIN : ROUTES.LOGIN
@@ -19,16 +21,15 @@ export function SessionExpiredPage() {
         boxShadow="sm"
       >
         <Heading as="h1" fontSize="2xl" fontWeight="bold" color="orange.600">
-          Session Expired
+          {t('sessionExpired.title')}
         </Heading>
 
         <Text mt={3} fontSize="sm" color="gray.600">
-          Your session has expired for security reasons. Please sign in again to continue using
-          JalSoochak.
+          {t('sessionExpired.message')}
         </Text>
 
         <Button as={Link} to={loginRoute} colorScheme="blue" mt={6} size="sm">
-          Go to Login
+          {t('button.goToLogin')}
         </Button>
       </Box>
     </Flex>

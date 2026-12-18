@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { Flex, Box, Heading, Text } from '@chakra-ui/react'
+import { DefaultErrorFallback } from './default-error-fallback'
 
 interface Props {
   children: ReactNode
@@ -26,21 +26,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      return (
-        this.props.fallback || (
-          <Flex h="100vh" align="center" justify="center">
-            <Box textAlign="center">
-              <Heading fontSize="2xl" fontWeight="bold" color="red.600">
-                Something went wrong
-              </Heading>
-
-              <Text mt={2} color="gray.600">
-                Please refresh the page or contact support if the problem persists.
-              </Text>
-            </Box>
-          </Flex>
-        )
-      )
+      return this.props.fallback || <DefaultErrorFallback />
     }
 
     return this.props.children
