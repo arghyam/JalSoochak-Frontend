@@ -204,7 +204,14 @@
       "updateButton": "Update",
       "successMessage": "Reading updated successfully",
       "clearSearch": "Clear search",
-      "forbiddenMessage": "You are not allowed to update readings for this scheme"
+      "forbiddenMessage": "You are not allowed to update readings for this scheme",
+      "invalidReading": "Enter a reading greater than 0",
+      "readingLoadError": "Couldn't load the last confirmed reading.",
+      "readingUnavailable": "This scheme's reading is no longer available. Clear the search and select the scheme again.",
+      "confirmTitle": "Update the reading?",
+      "confirmMessage": "This replaces the last confirmed reading of {{scheme}}.",
+      "newReading": "New Reading",
+      "difference": "Difference"
     }
   },
   "common": {

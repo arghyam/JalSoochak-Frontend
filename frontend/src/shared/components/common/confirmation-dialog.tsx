@@ -1,12 +1,21 @@
-import { Dialog } from './dialog'
-import { VStack, Text, HStack, Button } from '@chakra-ui/react'
+import { useRef, type ReactNode } from 'react'
+import {
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
+  Button,
+} from '@chakra-ui/react'
+import { useTranslation } from 'react-i18next'
 
 interface ConfirmationDialogProps {
   open: boolean
   onClose: () => void
   onConfirm: () => void
   title: string
-  message: string
+  message: ReactNode
   confirmLabel?: string
   cancelLabel?: string
   isLoading?: boolean
@@ -18,30 +27,38 @@ export function ConfirmationDialog({
   onConfirm,
   title,
   message,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   isLoading = false,
 }: ConfirmationDialogProps) {
+  const { t } = useTranslation('common')
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
   return (
-    <Dialog open={open} onClose={onClose} title={title} maxWidth="sm">
-      <VStack spacing={4} align="stretch">
-        <Text color="gray.600">{message}</Text>
-
-        <HStack justify="flex-end" spacing={3}>
-          <Button variant="outline" onClick={onClose} isDisabled={isLoading}>
-            {cancelLabel}
-          </Button>
-
-          <Button
-            colorScheme="red"
-            onClick={onConfirm}
-            isDisabled={isLoading}
-            isLoading={isLoading}
-          >
-            {isLoading ? 'Processing...' : confirmLabel}
-          </Button>
-        </HStack>
-      </VStack>
-    </Dialog>
+    <AlertDialog
+      isOpen={open}
+      onClose={onClose}
+      leastDestructiveRef={cancelRef}
+      closeOnEsc={!isLoading}
+      closeOnOverlayClick={!isLoading}
+      isCentered
+    >
+      <AlertDialogOverlay>
+        <AlertDialogContent mx={4} maxW="md">
+          <AlertDialogHeader fontSize="xl" fontWeight="semibold" color="neutral.950">
+            {title}
+          </AlertDialogHeader>
+          <AlertDialogBody color="neutral.600">{message}</AlertDialogBody>
+          <AlertDialogFooter gap={3}>
+            <Button ref={cancelRef} variant="secondary" onClick={onClose} isDisabled={isLoading}>
+              {cancelLabel ?? t('button.cancel')}
+            </Button>
+            <Button variant="primary" onClick={onConfirm} isLoading={isLoading}>
+              {confirmLabel ?? t('button.confirm')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialogOverlay>
+    </AlertDialog>
   )
 }

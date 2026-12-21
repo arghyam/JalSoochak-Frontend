@@ -395,6 +395,10 @@
       "statusUpdateFailed": "स्थिति अपडेट करने में विफल। कृपया पुनः प्रयास करें।",
       "statusUpdateSuccess": "स्थिति सफलतापूर्वक अपडेट की गई।"
     },
+    "confirmStatusChange": {
+      "title": "स्थिति बदलें?",
+      "message": "{{scheme}} की {{status}} को {{from}} से {{to}} में बदलें?"
+    },
     "aria": {
       "statsSection": "योजना सिंक सांख्यिकी",
       "searchSchemes": "नाम से योजनाएं खोजें",

@@ -81,6 +81,28 @@ describe('useYesterdayFinalReadingsQuery', () => {
     ).toBeDefined()
   })
 
+  it('refetches a cached search when it is mounted again', async () => {
+    mockSearchSchemes.mockResolvedValue({
+      content: [],
+      totalElements: 0,
+      totalPages: 0,
+      size: 20,
+      number: 0,
+    })
+    const queryClient = newQueryClient()
+    const first = renderHook(() => useYesterdayFinalReadingsQuery('S26'), {
+      wrapper: createWrapper(queryClient),
+    })
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true))
+    first.unmount()
+
+    renderHook(() => useYesterdayFinalReadingsQuery('S26'), {
+      wrapper: createWrapper(queryClient),
+    })
+
+    await waitFor(() => expect(mockSearchSchemes).toHaveBeenCalledTimes(2))
+  })
+
   it('is disabled for an empty search', () => {
     renderHook(() => useYesterdayFinalReadingsQuery('  '), {
       wrapper: createWrapper(newQueryClient()),
@@ -109,6 +131,54 @@ describe('useUpdateFinalReadingMutation', () => {
 
     expect(mockUpdateFinalReading).toHaveBeenCalledWith(28442, { reading: 300500 })
     expect(mockSetSessionExpired).not.toHaveBeenCalled()
+  })
+
+  it('invalidates every yesterday-final-readings search after a successful update', async () => {
+    mockUpdateFinalReading.mockResolvedValueOnce({
+      success: true,
+      schemeId: 28442,
+      readingDate: '2026-06-02',
+      finalReading: 300500,
+      message: 'OK',
+    })
+    const queryClient = newQueryClient()
+    const searchKeys = [
+      sectionOfficerQueryKeys.yesterdayFinalReadings('AS', 'S26'),
+      sectionOfficerQueryKeys.yesterdayFinalReadings('AS', 'S2604141918'),
+    ]
+    const otherKey = sectionOfficerQueryKeys.schemeDetails('AS', '28442')
+    for (const key of [...searchKeys, otherKey]) queryClient.setQueryData(key, {})
+    const { result } = renderHook(() => useUpdateFinalReadingMutation(), {
+      wrapper: createWrapper(queryClient),
+    })
+
+    await act(async () => {
+      await result.current.mutateAsync({ schemeId: 28442, payload: { reading: 300500 } })
+    })
+
+    for (const key of searchKeys) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+    }
+    expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false)
+  })
+
+  it('does not invalidate the searches when the update fails', async () => {
+    mockUpdateFinalReading.mockRejectedValueOnce(
+      new UpdateFinalReadingError('rejected', 'Reading is too high')
+    )
+    const queryClient = newQueryClient()
+    const key = sectionOfficerQueryKeys.yesterdayFinalReadings('AS', 'S26')
+    queryClient.setQueryData(key, {})
+    const { result } = renderHook(() => useUpdateFinalReadingMutation(), {
+      wrapper: createWrapper(queryClient),
+    })
+
+    act(() => {
+      result.current.mutate({ schemeId: 28442, payload: { reading: 100 } })
+    })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false)
   })
 
   it('expires the session when the API reports unauthorized', async () => {

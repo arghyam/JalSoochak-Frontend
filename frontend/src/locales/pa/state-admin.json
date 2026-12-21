@@ -414,6 +414,10 @@
       "statusUpdateFailed": "ਸਥਿਤੀ ਅੱਪਡੇਟ ਕਰਨ ਵਿੱਚ ਅਸਫਲ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
       "statusUpdateSuccess": "ਸਥਿਤੀ ਸਫਲਤਾਪੂਰਵਕ ਅੱਪਡੇਟ ਕੀਤੀ ਗਈ।"
     },
+    "confirmStatusChange": {
+      "title": "ਸਥਿਤੀ ਬਦਲਣੀ ਹੈ?",
+      "message": "{{scheme}} ਦੀ {{status}} ਨੂੰ {{from}} ਤੋਂ {{to}} ਵਿੱਚ ਬਦਲਣਾ ਹੈ?"
+    },
     "aria": {
       "statsSection": "ਸਕੀਮ ਸਿੰਕ ਅੰਕੜੇ",
       "searchSchemes": "ਨਾਮ ਨਾਲ ਸਕੀਮਾਂ ਖੋਜੋ",

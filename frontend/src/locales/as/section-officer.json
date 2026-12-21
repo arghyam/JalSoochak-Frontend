@@ -204,7 +204,14 @@
       "updateButton": "আপডেট",
       "successMessage": "ৰিডিং সফলভাৱে আপডেট হৈছে",
       "clearSearch": "অনুসন্ধান ক্লিয়াৰ কৰক",
-      "forbiddenMessage": "আপোনাক এই আঁচনিৰ ৰিডিং আপডেট কৰাৰ অনুমতি নাই"
+      "forbiddenMessage": "আপোনাক এই আঁচনিৰ ৰিডিং আপডেট কৰাৰ অনুমতি নাই",
+      "invalidReading": "0 তকৈ বেছি ৰিডিং দিয়ক",
+      "readingLoadError": "শেষ নিশ্চিত ৰিডিং ল'ড কৰিব পৰা নগ'ল।",
+      "readingUnavailable": "এই আঁচনিৰ ৰিডিং এতিয়া উপলব্ধ নহয়। অনুসন্ধান ক্লিয়াৰ কৰি আঁচনিটো পুনৰ বাছনি কৰক।",
+      "confirmTitle": "ৰিডিং আপডেট কৰিবনে?",
+      "confirmMessage": "ই {{scheme}}ৰ শেষ নিশ্চিত ৰিডিং সলনি কৰিব।",
+      "newReading": "নতুন ৰিডিং",
+      "difference": "পাৰ্থক্য"
     }
   },
   "common": {

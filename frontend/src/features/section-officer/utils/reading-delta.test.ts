@@ -1,0 +1,26 @@
+import { describe, it, expect } from '@jest/globals'
+import { formatReadingDelta } from './reading-delta'
+
+describe('formatReadingDelta', () => {
+  it('prefixes an increase with a plus sign', () => {
+    expect(formatReadingDelta(150, 300500)).toBe('+300350')
+  })
+
+  it('keeps the minus sign on a decrease', () => {
+    expect(formatReadingDelta(200, 150.25)).toBe('-49.75')
+  })
+
+  it('shows no sign when the reading is unchanged', () => {
+    expect(formatReadingDelta(120, 120)).toBe('0')
+  })
+
+  it('removes floating-point noise', () => {
+    expect(formatReadingDelta(0.1, 0.3)).toBe('+0.2')
+    expect(formatReadingDelta(1.005, 1)).toBe('-0.005')
+  })
+
+  it('uses the precision of the more precise reading', () => {
+    expect(formatReadingDelta(100.5, 100.25)).toBe('-0.25')
+    expect(formatReadingDelta(100.125, 101)).toBe('+0.875')
+  })
+})
