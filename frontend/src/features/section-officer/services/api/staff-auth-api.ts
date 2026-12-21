@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import apiClient from '@/shared/lib/axios'
+import apiClient, { publicApiClient } from '@/shared/lib/axios'
 import type { AuthUser, LoginResponse } from '@/features/auth/services/auth-api'
 import type {
   OtpRequestPayload,
@@ -120,7 +120,7 @@ export const staffAuthApi = {
   requestOtp: async (payload: OtpRequestPayload): Promise<OtpRequestResponse> => {
     try {
       // The envelope omits `data` when it is null, so fall through to the caller's default length.
-      const response = await apiClient.post<ApiResponse<OtpRequestApiData | undefined>>(
+      const response = await publicApiClient.post<ApiResponse<OtpRequestApiData | undefined>>(
         '/api/v1/auth/staff/otp',
         payload
       )
@@ -132,7 +132,7 @@ export const staffAuthApi = {
 
   verifyOtp: async (payload: OtpVerifyPayload): Promise<LoginResponse> => {
     try {
-      const response = await apiClient.post<ApiResponse<TokenResponse>>(
+      const response = await publicApiClient.post<ApiResponse<TokenResponse>>(
         '/api/v1/auth/staff/otp/verify',
         payload
       )

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { useAuthStore } from '@/app/store/auth-store'
+import { SessionChangedError } from '@/app/store/session-changed-error'
 import { getApiBaseUrl } from '@/config/runtime-config'
 
 export const apiClient = axios.create({
@@ -107,7 +108,8 @@ apiClient.interceptors.response.use(
         pending.reject(refreshError)
       }
       pendingRequests.length = 0
-      setSessionExpired()
+      // The store has already handled a session change, and the shared session may still be valid.
+      if (!(refreshError instanceof SessionChangedError)) setSessionExpired()
       return Promise.reject(refreshError)
     } finally {
       isRefreshing = false

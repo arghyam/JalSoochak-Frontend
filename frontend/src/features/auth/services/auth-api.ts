@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import apiClient from '@/shared/lib/axios'
+import apiClient, { publicApiClient } from '@/shared/lib/axios'
 
 export interface LoginRequest {
   email: string
@@ -465,7 +465,7 @@ export const authApi = {
     phoneNumber: string
   }> => {
     try {
-      const response = await apiClient.get<
+      const response = await publicApiClient.get<
         ApiResponse<{
           email: string
           role: string
@@ -534,7 +534,7 @@ export const authApi = {
     password: string
   }): Promise<LoginResponse> => {
     try {
-      const response = await apiClient.post<ApiResponse<TokenResponse>>(
+      const response = await publicApiClient.post<ApiResponse<TokenResponse>>(
         '/api/v1/auth/invites/activate',
         payload
       )
@@ -554,7 +554,7 @@ export const authApi = {
   /** POST /api/v1/auth/forgot-password — send reset link to email. */
   forgotPassword: async ({ email, captchaToken }: ForgotPasswordRequest): Promise<void> => {
     try {
-      await apiClient.post('/api/v1/auth/forgot-password', {
+      await publicApiClient.post('/api/v1/auth/forgot-password', {
         email,
         ...(captchaToken ? { captchaToken } : {}),
       })
@@ -572,7 +572,7 @@ export const authApi = {
   /** POST /api/v1/auth/reset-password — reset password using token from email link. */
   resetPassword: async (payload: ResetPasswordRequest): Promise<void> => {
     try {
-      await apiClient.post('/api/v1/auth/reset-password', payload)
+      await publicApiClient.post('/api/v1/auth/reset-password', payload)
     } catch (err: unknown) {
       throw toResetPasswordError(err)
     }

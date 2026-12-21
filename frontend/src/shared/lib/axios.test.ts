@@ -248,6 +248,37 @@ describe('apiClient response interceptor', () => {
     expect(setSessionExpired).toHaveBeenCalled()
   })
 
+  it.each(['signedOut', 'identityChanged'] as const)(
+    'rejects without expiring the session when the refresh aborts with %s',
+    async (kind) => {
+      // Imported after resetModules so it is the class the fresh axios module checks against.
+      const { SessionChangedError } = await import('@/app/store/session-changed-error')
+      const setSessionExpired = jest.fn()
+      const sessionChanged = new SessionChangedError(kind)
+      mockGetState.mockReturnValue({
+        accessToken: 'old',
+        refreshAccessToken: jest.fn<() => Promise<string>>().mockRejectedValue(sessionChanged),
+        setSessionExpired,
+      })
+      const { apiClient } = await import('./axios')
+      const err = new AxiosError('Unauthorized')
+      err.response = {
+        status: 401,
+        data: {},
+        statusText: '',
+        headers: {},
+        config: { url: '/api/v1/resource', headers: {} } as InternalAxiosRequestConfig,
+      }
+      err.config = { url: '/api/v1/resource', headers: {} } as InternalAxiosRequestConfig
+
+      await expect(
+        apiClient.get('/api/v1/resource', { adapter: () => Promise.reject(err) })
+      ).rejects.toBe(sessionChanged)
+
+      expect(setSessionExpired).not.toHaveBeenCalled()
+    }
+  )
+
   it('does not refresh again when retried request returns 401', async () => {
     const refreshAccessToken = jest.fn<() => Promise<string>>().mockResolvedValue('new-tok')
     mockGetState.mockReturnValue({

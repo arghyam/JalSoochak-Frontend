@@ -4,7 +4,9 @@ import { authApi } from '@/features/auth/services/auth-api'
 import { AUTH_ROLES, STAFF_ROLES } from '@/shared/constants/auth'
 import { ROUTES } from '@/shared/constants/routes'
 import { queryClient } from '@/shared/lib/query-client'
+import { broadcastSessionEvent, type SessionEvent } from '@/shared/lib/session-channel'
 import { clearSectionOfficerFilters } from '@/features/section-officer/store/section-officer-filters-store'
+import { SessionChangedError } from './session-changed-error'
 
 export interface AuthState {
   accessToken: string | null
@@ -15,6 +17,11 @@ export interface AuthState {
   error: string | null
   login: (payload: LoginRequest) => Promise<string>
   logout: () => Promise<void>
+  /** Ends the session after inactivity: clears this tab, tells the others, then revokes the
+   * session on the server. */
+  endIdleSession: () => Promise<void>
+  /** Applies a logout or expiry that happened in another tab. */
+  endSessionFromOtherTab: (event: SessionEvent) => void
   bootstrap: () => Promise<void>
   updateUser: (user: AuthUser) => void
   setFromActivation: (response: LoginResponse) => string
@@ -23,7 +30,31 @@ export interface AuthState {
   refreshAccessToken: () => Promise<string>
 }
 
-export const useAuthStore = create<AuthState>()((set) => ({
+const SIGNED_OUT_STATE = {
+  accessToken: null,
+  user: null,
+  isAuthenticated: false,
+  error: null,
+  sessionExpired: false,
+} satisfies Partial<AuthState>
+
+const SESSION_EXPIRED_STATE = {
+  ...SIGNED_OUT_STATE,
+  sessionExpired: true,
+  error: 'Session expired. Please log in again.',
+} satisfies Partial<AuthState>
+
+function isSameIdentity(a: AuthUser, b: AuthUser): boolean {
+  return a.personId === b.personId && a.tenantId === b.tenantId && a.role === b.role
+}
+
+function clearSessionData(): void {
+  queryClient.clear()
+  clearSectionOfficerFilters()
+  document.title = 'JalSoochak'
+}
+
+export const useAuthStore = create<AuthState>()((set, get) => ({
   accessToken: null,
   user: null,
   isAuthenticated: false,
@@ -74,16 +105,26 @@ export const useAuthStore = create<AuthState>()((set) => ({
       console.warn('Logout API call failed; clearing local session anyway.', error)
     }
 
-    queryClient.clear()
-    clearSectionOfficerFilters()
-    document.title = 'JalSoochak'
-    set({
-      accessToken: null,
-      user: null,
-      isAuthenticated: false,
-      error: null,
-      sessionExpired: false,
-    })
+    clearSessionData()
+    set(SIGNED_OUT_STATE)
+    broadcastSessionEvent('logout')
+  },
+
+  endIdleSession: async () => {
+    clearSessionData()
+    set(SESSION_EXPIRED_STATE)
+    broadcastSessionEvent('session-expired')
+    try {
+      await authApi.logout()
+    } catch (error) {
+      console.warn('Logout API call failed after the idle timeout.', error)
+    }
+  },
+
+  endSessionFromOtherTab: (event: SessionEvent) => {
+    if (!get().isAuthenticated) return
+    clearSessionData()
+    set(event === 'logout' ? SIGNED_OUT_STATE : SESSION_EXPIRED_STATE)
   },
 
   bootstrap: async () => {
@@ -114,16 +155,9 @@ export const useAuthStore = create<AuthState>()((set) => ({
   },
 
   setSessionExpired: () => {
-    queryClient.clear()
-    clearSectionOfficerFilters()
-    document.title = 'JalSoochak'
-    set({
-      accessToken: null,
-      user: null,
-      isAuthenticated: false,
-      sessionExpired: true,
-      error: 'Session expired. Please log in again.',
-    })
+    clearSessionData()
+    set(SESSION_EXPIRED_STATE)
+    broadcastSessionEvent('session-expired')
   },
 
   updateUser: (user: AuthUser) => {
@@ -131,6 +165,8 @@ export const useAuthStore = create<AuthState>()((set) => ({
   },
 
   setFromActivation: ({ user, accessToken }: LoginResponse) => {
+    const previousUser = get().user
+    if (previousUser && !isSameIdentity(previousUser, user)) clearSessionData()
     set({ accessToken, user, isAuthenticated: true, error: null, sessionExpired: false })
     if (user.role === AUTH_ROLES.SUPER_ADMIN || user.role === AUTH_ROLES.SUPER_STATE_ADMIN)
       return '/super-user'
@@ -140,16 +176,14 @@ export const useAuthStore = create<AuthState>()((set) => ({
   },
 
   refreshAccessToken: async () => {
+    if (!get().user) throw new SessionChangedError('signedOut')
+
+    let session: LoginResponse
     try {
-      const { user, accessToken } = await authApi.refresh()
-      set({
-        accessToken,
-        user,
-        isAuthenticated: true,
-        sessionExpired: false,
-      })
-      return accessToken
+      session = await authApi.refresh()
     } catch (error) {
+      // Signed out while the refresh was in flight, so the session didn't expire.
+      if (!get().user) throw new SessionChangedError('signedOut')
       clearSectionOfficerFilters()
       set({
         accessToken: null,
@@ -158,5 +192,23 @@ export const useAuthStore = create<AuthState>()((set) => ({
       })
       throw error
     }
+
+    const currentUser = get().user
+    if (!currentUser) throw new SessionChangedError('signedOut')
+    // The refresh cookie is shared, so another tab may have signed in as someone else. Sign out
+    // only this tab: the cookie still holds that tab's valid session.
+    if (!isSameIdentity(currentUser, session.user)) {
+      clearSessionData()
+      set(SIGNED_OUT_STATE)
+      throw new SessionChangedError('identityChanged')
+    }
+
+    set({
+      accessToken: session.accessToken,
+      user: session.user,
+      isAuthenticated: true,
+      sessionExpired: false,
+    })
+    return session.accessToken
   },
 }))
