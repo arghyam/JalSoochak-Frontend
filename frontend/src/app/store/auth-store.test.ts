@@ -344,6 +344,24 @@ describe('useAuthStore', () => {
       expect(mockedAuth.logout).not.toHaveBeenCalled()
     })
 
+    it('drops the earlier owner when recording the new one fails', async () => {
+      localStorage.setItem(
+        SESSION_OWNER_STORAGE_KEY,
+        getAccountScope({ ...stateAdminUser, personId: 'p2' })
+      )
+      jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError')
+      })
+      mockedAuth.login.mockResolvedValue({ user: stateAdminUser, accessToken: 'tok' })
+
+      await useAuthStore.getState().login({ email: 'a@x.com', password: 'secret' })
+      await useAuthStore.getState().endIdleSession()
+
+      expect(localStorage.getItem(SESSION_OWNER_STORAGE_KEY)).toBeNull()
+      expect(mockedBroadcast).toHaveBeenCalledWith('session-expired')
+      expect(mockedAuth.logout).toHaveBeenCalled()
+    })
+
     it('ignores a failed server logout', async () => {
       signIn()
       jest.spyOn(console, 'warn').mockImplementation(() => {})

@@ -8,28 +8,24 @@ interface UseIdleTimeoutOptions {
   scope?: string
 }
 
-interface SharedActivity {
-  at: number
-  scope: string
-}
-
 const IDLE_EVENTS = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'] as const
-
-/** Shared by every tab, so activity in one tab keeps the others from going idle. */
-export const LAST_ACTIVITY_STORAGE_KEY = 'last-activity-at'
 
 /** Other tabs may see activity up to this late, which is negligible against the timeout. */
 export const ACTIVITY_WRITE_INTERVAL_MS = 5_000
 
+/**
+ * Shared by every tab in the scope, so activity in one keeps the others from going idle. One key
+ * per scope stops another account's tabs from overwriting the activity keeping this one signed in.
+ */
+export function getLastActivityStorageKey(scope: string): string {
+  return `last-activity-at:${scope}`
+}
+
 function readSharedLastActivity(scope: string, now: number): number {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY) ?? 'null')
-    if (typeof value !== 'object' || value === null) return 0
-    const shared = value as Partial<SharedActivity>
+    const at = Number(localStorage.getItem(getLastActivityStorageKey(scope)))
     // A future timestamp can't be real activity and would postpone the timeout indefinitely.
-    return shared.scope === scope && typeof shared.at === 'number' && shared.at <= now
-      ? shared.at
-      : 0
+    return Number.isFinite(at) && at <= now ? at : 0
   } catch {
     return 0
   }
@@ -37,8 +33,7 @@ function readSharedLastActivity(scope: string, now: number): number {
 
 function writeSharedLastActivity(scope: string, at: number): void {
   try {
-    const shared: SharedActivity = { at, scope }
-    localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, JSON.stringify(shared))
+    localStorage.setItem(getLastActivityStorageKey(scope), String(at))
   } catch {
     // Storage unavailable: idle detection stays per tab.
   }

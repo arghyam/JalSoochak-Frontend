@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/app/store'
 import { reloadPage } from '@/shared/utils/reload-page'
 
 export const PRELOAD_RELOAD_STORAGE_KEY = 'preload-error-reload-at'
@@ -19,11 +20,12 @@ function claimReload(): boolean {
 /**
  * A deploy removes the previous build's hashed chunks, so an open tab fails to load its next
  * lazy page. Reload once to pick up the new build; a repeat failure within the cooldown falls
- * through to the error boundary instead of looping.
+ * through to the error boundary instead of looping. A locked tab never reloads on its own: startup
+ * would sign it back in while the refresh cookie is still valid.
  */
 export function registerPreloadErrorReload(): () => void {
   const handlePreloadError = (event: Event) => {
-    if (!claimReload()) return
+    if (useAuthStore.getState().sessionExpired || !claimReload()) return
     event.preventDefault()
     reloadPage()
   }

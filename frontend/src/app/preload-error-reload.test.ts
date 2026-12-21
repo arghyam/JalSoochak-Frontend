@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
+import { useAuthStore } from '@/app/store'
 import { reloadPage } from '@/shared/utils/reload-page'
 import {
   PRELOAD_RELOAD_COOLDOWN_MS,
@@ -7,8 +8,12 @@ import {
 } from './preload-error-reload'
 
 jest.mock('@/shared/utils/reload-page', () => ({ reloadPage: jest.fn() }))
+jest.mock('@/app/store', () => ({
+  useAuthStore: { getState: jest.fn(() => ({ sessionExpired: false })) },
+}))
 
 const mockReloadPage = jest.mocked(reloadPage)
+const mockGetAuthState = jest.mocked(useAuthStore.getState)
 const NOW = 1_800_000_000_000
 
 function dispatchPreloadError(): Event {
@@ -24,6 +29,9 @@ describe('registerPreloadErrorReload', () => {
     jest.spyOn(Date, 'now').mockReturnValue(NOW)
     sessionStorage.clear()
     mockReloadPage.mockClear()
+    mockGetAuthState.mockReturnValue({ sessionExpired: false } as ReturnType<
+      typeof useAuthStore.getState
+    >)
     unregister = registerPreloadErrorReload()
   })
 
@@ -74,6 +82,18 @@ describe('registerPreloadErrorReload', () => {
 
     expect(mockReloadPage).not.toHaveBeenCalled()
     expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('lets the error through without reloading when the session has ended', () => {
+    mockGetAuthState.mockReturnValue({ sessionExpired: true } as ReturnType<
+      typeof useAuthStore.getState
+    >)
+
+    const event = dispatchPreloadError()
+
+    expect(mockReloadPage).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+    expect(sessionStorage.getItem(PRELOAD_RELOAD_STORAGE_KEY)).toBeNull()
   })
 
   it('stops listening once unregistered', () => {

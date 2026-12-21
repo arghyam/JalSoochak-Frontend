@@ -65,9 +65,13 @@ function isSameIdentity(a: AuthUser, b: AuthUser): boolean {
 
 function recordSessionOwner(user: AuthUser): void {
   try {
+    // Cleared first so a failed write, such as on a full quota, can't leave an earlier account
+    // as the owner.
+    localStorage.removeItem(SESSION_OWNER_STORAGE_KEY)
     localStorage.setItem(SESSION_OWNER_STORAGE_KEY, getAccountScope(user))
   } catch {
-    // Storage unavailable: every tab counts as the owner.
+    // Storage unavailable or full: every tab counts as the owner, so an idle tab always revokes
+    // the session, even if that signs out a newer account.
   }
 }
 

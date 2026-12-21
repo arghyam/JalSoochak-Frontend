@@ -33,6 +33,13 @@ describe('formatReadingDelta', () => {
     expect(formatReadingDelta(5e-324, 0)).toBe('-5e-324')
     expect(formatReadingDelta(0.1, 1.2345e-97)).toBe('-0.1')
     expect(formatReadingDelta(1e-101, 1e-101)).toBe('0')
+    expect(formatReadingDelta(1e-300, 1e300)).toBe('+1e+300')
+  })
+
+  it('removes floating-point noise beyond 100 decimals', () => {
+    expect(3e-101 - 1e-101).not.toBe(2e-101)
+    expect(formatReadingDelta(1e-101, 3e-101)).toBe('+2e-101')
+    expect(formatReadingDelta(3e-101, 1e-101)).toBe('-2e-101')
   })
 
   it('uses the precision of the more precise reading', () => {
