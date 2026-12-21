@@ -48,7 +48,8 @@
     "exportData": "ਡੇਟਾ ਐਕਸਪੋਰਟ ਕਰੋ",
     "testSend": "ਟੈਸਟ-ਭੇਜੋ",
     "goToDashboard": "ਡੈਸ਼ਬੋਰਡ 'ਤੇ ਜਾਓ",
-    "goToLogin": "ਲੌਗਇਨ 'ਤੇ ਜਾਓ"
+    "goToLogin": "ਲੌਗਇਨ 'ਤੇ ਜਾਓ",
+    "reload": "ਮੁੜ ਲੋਡ ਕਰੋ"
   },
 
   "status": {

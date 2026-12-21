@@ -1,13 +1,13 @@
 import { lazy, Suspense } from 'react'
-import { createBrowserRouter } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { ROUTES } from '@/shared/constants/routes'
 import { MainLayout } from '@/shared/components/layout'
 import { SingleTenantLayout } from './single-tenant-layout'
+import { RouteErrorBoundary } from './route-error-boundary'
 import { ProtectedRoute, RedirectIfAuthenticated } from '@/shared/components/routing/ProtectedRoute'
 import { AUTH_ROLES } from '@/shared/constants/auth'
-import { NotFoundPage, LoadingSpinner, ErrorBoundary } from '@/shared/components/common'
-import { PageErrorState } from '@/shared/components/common/page-error-state'
+import { NotFoundPage, LoadingSpinner } from '@/shared/components/common'
+import { DefaultErrorFallback } from '@/shared/components/common/default-error-fallback'
 
 // — public pages —
 const GlossaryPage = lazy(() =>
@@ -226,19 +226,14 @@ const FixReadingsPage = lazy(() =>
   }))
 )
 
-function LocalizedErrorFallback() {
-  const { t } = useTranslation()
-  return <PageErrorState message={t('error.somethingWentWrong')} />
-}
-
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   // Public dashboards (single-tenant aware)
   {
     path: ROUTES.DASHBOARD,
     element: (
-      <ErrorBoundary fallback={<LocalizedErrorFallback />}>
+      <RouteErrorBoundary>
         <SingleTenantLayout />
-      </ErrorBoundary>
+      </RouteErrorBoundary>
     ),
   },
 
@@ -246,13 +241,13 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: (
-      <ErrorBoundary fallback={<LocalizedErrorFallback />}>
+      <RouteErrorBoundary>
         <ProtectedRoute>
           <Suspense fallback={<LoadingSpinner />}>
             <MainLayout />
           </Suspense>
         </ProtectedRoute>
-      </ErrorBoundary>
+      </RouteErrorBoundary>
     ),
     children: [
       {
@@ -269,9 +264,9 @@ export const router = createBrowserRouter([
   {
     path: '/:stateSlug',
     element: (
-      <ErrorBoundary fallback={<LocalizedErrorFallback />}>
+      <RouteErrorBoundary>
         <SingleTenantLayout />
-      </ErrorBoundary>
+      </RouteErrorBoundary>
     ),
   },
 
@@ -320,13 +315,13 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.SUPER_ADMIN,
     element: (
-      <ErrorBoundary fallback={<LocalizedErrorFallback />}>
+      <RouteErrorBoundary>
         <ProtectedRoute allowedRoles={[AUTH_ROLES.SUPER_ADMIN, AUTH_ROLES.SUPER_STATE_ADMIN]}>
           <Suspense fallback={<LoadingSpinner />}>
             <MainLayout />
           </Suspense>
         </ProtectedRoute>
-      </ErrorBoundary>
+      </RouteErrorBoundary>
     ),
     children: [
       {
@@ -380,13 +375,13 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.STATE_ADMIN,
     element: (
-      <ErrorBoundary fallback={<LocalizedErrorFallback />}>
+      <RouteErrorBoundary>
         <ProtectedRoute allowedRoles={[AUTH_ROLES.STATE_ADMIN, AUTH_ROLES.SUPER_STATE_ADMIN]}>
           <Suspense fallback={<LoadingSpinner />}>
             <MainLayout />
           </Suspense>
         </ProtectedRoute>
-      </ErrorBoundary>
+      </RouteErrorBoundary>
     ),
     children: [
       {
@@ -468,7 +463,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.STAFF,
     element: (
-      <ErrorBoundary fallback={<LocalizedErrorFallback />}>
+      <RouteErrorBoundary>
         <ProtectedRoute
           allowedRoles={[AUTH_ROLES.SECTION_OFFICER, AUTH_ROLES.SUB_DIVISIONAL_OFFICER]}
         >
@@ -476,7 +471,7 @@ export const router = createBrowserRouter([
             <MainLayout />
           </Suspense>
         </ProtectedRoute>
-      </ErrorBoundary>
+      </RouteErrorBoundary>
     ),
     children: [
       {
@@ -518,4 +513,9 @@ export const router = createBrowserRouter([
     path: '*',
     element: <NotFoundPage />,
   },
-])
+]
+
+// Routes without a RouteErrorBoundary would otherwise get React Router's developer error screen.
+export const router = createBrowserRouter(
+  routes.map((route) => ({ ...route, errorElement: <DefaultErrorFallback /> }))
+)

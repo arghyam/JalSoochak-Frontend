@@ -67,6 +67,10 @@ describe('app router', () => {
     expect(hasCatchAll).toBe(true)
   })
 
+  it('gives every top-level route an error element', () => {
+    expect(routerRoutes.every((route) => route.errorElement != null)).toBe(true)
+  })
+
   it('registers dashboard and tenant slug entry routes', () => {
     const paths = listDeclaredPaths(routerRoutes)
     expect(paths).toContain(ROUTES.DASHBOARD)

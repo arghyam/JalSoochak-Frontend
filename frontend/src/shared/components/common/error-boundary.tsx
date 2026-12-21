@@ -4,6 +4,8 @@ import { DefaultErrorFallback } from './default-error-fallback'
 interface Props {
   children: ReactNode
   fallback?: ReactNode
+  /** A change clears a caught error and re-renders the children, e.g. the route pathname. */
+  resetKey?: unknown
 }
 
 interface State {
@@ -22,6 +24,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: unknown) {
     console.error('Error caught by boundary:', error, errorInfo)
+  }
+
+  componentDidUpdate(prevProps: Props, prevState: State) {
+    // prevState guards against resetting an error caught in the same update that changed the key.
+    if (prevState.hasError && !Object.is(prevProps.resetKey, this.props.resetKey)) {
+      this.setState({ hasError: false })
+    }
   }
 
   render() {

@@ -48,7 +48,8 @@
     "exportData": "Export Data",
     "testSend": "Test-Send",
     "goToDashboard": "Go to Dashboard",
-    "goToLogin": "Go to Login"
+    "goToLogin": "Go to Login",
+    "reload": "Reload"
   },
 
   "status": {

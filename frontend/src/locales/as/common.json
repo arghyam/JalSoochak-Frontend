@@ -48,7 +48,8 @@
     "exportData": "ডাটা ৰপ্তানি কৰক",
     "testSend": "টেষ্ট-চেণ্ড",
     "goToDashboard": "ডেচবৰ্ডলৈ যাওক",
-    "goToLogin": "লগ ইনলৈ যাওক"
+    "goToLogin": "লগ ইনলৈ যাওক",
+    "reload": "পুনৰ ল'ড কৰক"
   },
 
   "status": {
