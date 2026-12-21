@@ -4,6 +4,13 @@ interface UseIdleTimeoutOptions {
   timeout?: number
   onIdle: () => void
   isActive: boolean
+  /** Tabs share activity only within the same scope, such as the signed-in account. */
+  scope?: string
+}
+
+interface SharedActivity {
+  at: number
+  scope: string
 }
 
 const IDLE_EVENTS = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'] as const
@@ -14,19 +21,24 @@ export const LAST_ACTIVITY_STORAGE_KEY = 'last-activity-at'
 /** Other tabs may see activity up to this late, which is negligible against the timeout. */
 export const ACTIVITY_WRITE_INTERVAL_MS = 5_000
 
-function readSharedLastActivity(now: number): number {
+function readSharedLastActivity(scope: string, now: number): number {
   try {
-    const value = Number(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY))
+    const value: unknown = JSON.parse(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY) ?? 'null')
+    if (typeof value !== 'object' || value === null) return 0
+    const shared = value as Partial<SharedActivity>
     // A future timestamp can't be real activity and would postpone the timeout indefinitely.
-    return Number.isFinite(value) && value <= now ? value : 0
+    return shared.scope === scope && typeof shared.at === 'number' && shared.at <= now
+      ? shared.at
+      : 0
   } catch {
     return 0
   }
 }
 
-function writeSharedLastActivity(at: number): void {
+function writeSharedLastActivity(scope: string, at: number): void {
   try {
-    localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(at))
+    const shared: SharedActivity = { at, scope }
+    localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, JSON.stringify(shared))
   } catch {
     // Storage unavailable: idle detection stays per tab.
   }
@@ -36,6 +48,7 @@ export function useIdleTimeout({
   timeout = 30 * 60 * 1000,
   onIdle,
   isActive,
+  scope = '',
 }: UseIdleTimeoutOptions): void {
   const onIdleRef = useRef(onIdle)
 
@@ -50,12 +63,12 @@ export function useIdleTimeout({
     let timer: ReturnType<typeof setTimeout> | undefined
     let lastActivityAt = Date.now()
     let lastWriteAt = lastActivityAt
-    writeSharedLastActivity(lastActivityAt)
+    writeSharedLastActivity(scope, lastActivityAt)
 
     // Fires at the earliest possible deadline, then waits out any activity seen since.
     const checkIdle = () => {
       const now = Date.now()
-      const lastSeenAt = Math.max(lastActivityAt, readSharedLastActivity(now))
+      const lastSeenAt = Math.max(lastActivityAt, readSharedLastActivity(scope, now))
       const remaining = lastSeenAt + timeout - now
       if (remaining > 0) {
         timer = setTimeout(checkIdle, remaining)
@@ -68,7 +81,7 @@ export function useIdleTimeout({
       lastActivityAt = Date.now()
       if (lastActivityAt - lastWriteAt >= ACTIVITY_WRITE_INTERVAL_MS) {
         lastWriteAt = lastActivityAt
-        writeSharedLastActivity(lastActivityAt)
+        writeSharedLastActivity(scope, lastActivityAt)
       }
     }
 
@@ -84,5 +97,5 @@ export function useIdleTimeout({
         document.removeEventListener(event, recordActivity)
       })
     }
-  }, [isActive, timeout])
+  }, [isActive, timeout, scope])
 }

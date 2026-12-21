@@ -8,6 +8,14 @@ import {
 
 const IDLE_EVENTS = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll']
 
+function shareActivity(at: number, scope = '') {
+  localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, JSON.stringify({ at, scope }))
+}
+
+function readSharedActivity(): unknown {
+  return JSON.parse(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY) ?? 'null')
+}
+
 describe('useIdleTimeout', () => {
   beforeEach(() => {
     jest.useFakeTimers()
@@ -154,9 +162,11 @@ describe('useIdleTimeout', () => {
   })
 
   it('shares the start time with other tabs', () => {
-    renderHook(() => useIdleTimeout({ onIdle: jest.fn(), isActive: true, timeout: 5000 }))
+    renderHook(() =>
+      useIdleTimeout({ onIdle: jest.fn(), isActive: true, timeout: 5000, scope: 'account-a' })
+    )
 
-    expect(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY)).toBe(String(Date.now()))
+    expect(readSharedActivity()).toEqual({ at: Date.now(), scope: 'account-a' })
   })
 
   it('shares activity with other tabs at most once per write interval', () => {
@@ -171,7 +181,7 @@ describe('useIdleTimeout', () => {
     document.dispatchEvent(new Event('keydown'))
 
     expect(setItem).toHaveBeenCalledTimes(2)
-    expect(localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY)).toBe(String(Date.now()))
+    expect(readSharedActivity()).toEqual({ at: Date.now(), scope: '' })
   })
 
   it('waits out activity recorded by another tab', () => {
@@ -179,7 +189,7 @@ describe('useIdleTimeout', () => {
     renderHook(() => useIdleTimeout({ onIdle, isActive: true, timeout: 5000 }))
 
     jest.advanceTimersByTime(4000)
-    localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now()))
+    shareActivity(Date.now())
 
     jest.advanceTimersByTime(4999)
     expect(onIdle).not.toHaveBeenCalled()
@@ -192,9 +202,37 @@ describe('useIdleTimeout', () => {
     const onIdle = jest.fn()
     renderHook(() => useIdleTimeout({ onIdle, isActive: true, timeout: 5000 }))
 
-    localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(Date.now() + 60 * 60 * 1000))
+    shareActivity(Date.now() + 60 * 60 * 1000)
     jest.advanceTimersByTime(5000)
 
+    expect(onIdle).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores activity shared under another scope', () => {
+    const onIdle = jest.fn()
+    renderHook(() => useIdleTimeout({ onIdle, isActive: true, timeout: 5000, scope: 'account-a' }))
+
+    jest.advanceTimersByTime(4000)
+    shareActivity(Date.now(), 'account-b')
+    jest.advanceTimersByTime(1000)
+
+    expect(onIdle).toHaveBeenCalledTimes(1)
+  })
+
+  it('restarts tracking under a new scope', () => {
+    const onIdle = jest.fn()
+    const { rerender } = renderHook(
+      ({ scope }) => useIdleTimeout({ onIdle, isActive: true, timeout: 5000, scope }),
+      { initialProps: { scope: 'account-a' } }
+    )
+
+    jest.advanceTimersByTime(4000)
+    rerender({ scope: 'account-b' })
+
+    expect(readSharedActivity()).toEqual({ at: Date.now(), scope: 'account-b' })
+    jest.advanceTimersByTime(4999)
+    expect(onIdle).not.toHaveBeenCalled()
+    jest.advanceTimersByTime(1)
     expect(onIdle).toHaveBeenCalledTimes(1)
   })
 

@@ -1,4 +1,5 @@
-/** `signedOut`: this tab has no session to refresh.
+/** `signedOut`: the session being refreshed ended in this tab (signed out or replaced by a new
+ * sign-in).
  * `identityChanged`: the shared refresh cookie now belongs to another user, so this tab was
  * signed out. */
 export type SessionChangedErrorKind = 'signedOut' | 'identityChanged'

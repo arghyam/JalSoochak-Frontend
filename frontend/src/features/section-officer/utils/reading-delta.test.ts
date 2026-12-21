@@ -24,6 +24,17 @@ describe('formatReadingDelta', () => {
     expect(formatReadingDelta(0.00000015, 0.0000001)).toBe('-0.00000005')
   })
 
+  it('formats at the 100-digit limit of toFixed', () => {
+    expect(formatReadingDelta(0, 1e-100)).toBe(`+0.${'0'.repeat(99)}1`)
+  })
+
+  it('falls back to exponent form beyond 100 decimals instead of throwing', () => {
+    expect(formatReadingDelta(0, 1e-101)).toBe('+1e-101')
+    expect(formatReadingDelta(5e-324, 0)).toBe('-5e-324')
+    expect(formatReadingDelta(0.1, 1.2345e-97)).toBe('-0.1')
+    expect(formatReadingDelta(1e-101, 1e-101)).toBe('0')
+  })
+
   it('uses the precision of the more precise reading', () => {
     expect(formatReadingDelta(100.5, 100.25)).toBe('-0.25')
     expect(formatReadingDelta(100.125, 101)).toBe('+0.875')

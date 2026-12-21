@@ -1,2 +1,2 @@
-export { useAuthStore } from './auth-store'
+export { getAccountScope, useAuthStore } from './auth-store'
 export { useLanguageStore } from './language-store'

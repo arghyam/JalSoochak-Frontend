@@ -5,7 +5,7 @@ import { AUTH_ROLES } from '@/shared/constants/auth'
 import { ROUTES } from '@/shared/constants/routes'
 import { queryClient } from '@/shared/lib/query-client'
 import { broadcastSessionEvent } from '@/shared/lib/session-channel'
-import { useAuthStore } from './auth-store'
+import { getAccountScope, SESSION_OWNER_STORAGE_KEY, useAuthStore } from './auth-store'
 import { SessionChangedError } from './session-changed-error'
 
 jest.mock('@/features/auth/services/auth-api', () => ({
@@ -62,6 +62,7 @@ describe('useAuthStore', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     resetStoreSlice()
+    localStorage.clear()
   })
 
   afterEach(() => {
@@ -84,6 +85,7 @@ describe('useAuthStore', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(true)
     expect(useAuthStore.getState().accessToken).toBe('tok')
     expect(useAuthStore.getState().error).toBeNull()
+    expect(localStorage.getItem(SESSION_OWNER_STORAGE_KEY)).toBe(getAccountScope(stateAdminUser))
   })
 
   it.each([
@@ -316,6 +318,32 @@ describe('useAuthStore', () => {
       expect(mockedClearFilters).toHaveBeenCalled()
     })
 
+    it('ends the shared session when this account signed in last', async () => {
+      signIn()
+      localStorage.setItem(SESSION_OWNER_STORAGE_KEY, getAccountScope(stateAdminUser))
+
+      await useAuthStore.getState().endIdleSession()
+
+      expect(mockedBroadcast).toHaveBeenCalledWith('session-expired')
+      expect(mockedAuth.logout).toHaveBeenCalled()
+    })
+
+    it('clears only this tab when another account signed in since', async () => {
+      signIn()
+      const clearSpy = jest.spyOn(queryClient, 'clear')
+      localStorage.setItem(
+        SESSION_OWNER_STORAGE_KEY,
+        getAccountScope({ ...stateAdminUser, personId: 'p2' })
+      )
+
+      await useAuthStore.getState().endIdleSession()
+
+      expect(useAuthStore.getState()).toMatchObject({ user: null, sessionExpired: true })
+      expect(clearSpy).toHaveBeenCalled()
+      expect(mockedBroadcast).not.toHaveBeenCalled()
+      expect(mockedAuth.logout).not.toHaveBeenCalled()
+    })
+
     it('ignores a failed server logout', async () => {
       signIn()
       jest.spyOn(console, 'warn').mockImplementation(() => {})
@@ -415,6 +443,48 @@ describe('useAuthStore', () => {
       expect(useAuthStore.getState().isAuthenticated).toBe(false)
     })
 
+    it.each([
+      { case: 'the same user', user: stateAdminUser },
+      { case: 'another user', user: { ...stateAdminUser, personId: 'p2' } },
+    ])(
+      'keeps a sign-in as $case made while the refresh was in flight',
+      async ({ user: newUser }) => {
+        signIn()
+        const clearSpy = jest.spyOn(queryClient, 'clear')
+        mockedAuth.refresh.mockImplementation(async () => {
+          useAuthStore.setState({ accessToken: 'newer', user: newUser, isAuthenticated: true })
+          return { user: stateAdminUser, accessToken: 'stale' }
+        })
+
+        await expect(useAuthStore.getState().refreshAccessToken()).rejects.toMatchObject({
+          kind: 'signedOut',
+        })
+        expect(useAuthStore.getState()).toMatchObject({
+          accessToken: 'newer',
+          user: newUser,
+          isAuthenticated: true,
+        })
+        expect(clearSpy).not.toHaveBeenCalled()
+      }
+    )
+
+    it('keeps a sign-in made while a failing refresh was in flight', async () => {
+      signIn()
+      mockedAuth.refresh.mockImplementation(async () => {
+        useAuthStore.setState({ accessToken: 'newer', user: stateAdminUser, isAuthenticated: true })
+        throw new Error('revoked')
+      })
+
+      await expect(useAuthStore.getState().refreshAccessToken()).rejects.toMatchObject({
+        kind: 'signedOut',
+      })
+      expect(useAuthStore.getState()).toMatchObject({
+        accessToken: 'newer',
+        isAuthenticated: true,
+      })
+      expect(mockedClearFilters).not.toHaveBeenCalled()
+    })
+
     it('reports a refresh that failed after sign-out as signedOut', async () => {
       signIn()
       mockedAuth.refresh.mockImplementation(async () => {
@@ -441,6 +511,9 @@ describe('useAuthStore', () => {
       expect(clearSpy).toHaveBeenCalled()
       expect(mockedClearFilters).toHaveBeenCalled()
       expect(useAuthStore.getState().user?.personId).toBe('p2')
+      expect(localStorage.getItem(SESSION_OWNER_STORAGE_KEY)).toBe(
+        getAccountScope({ ...stateAdminUser, personId: 'p2' })
+      )
     })
 
     it('keeps the cache when the same user signs in again', () => {

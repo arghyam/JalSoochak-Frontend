@@ -28,9 +28,10 @@ export function useUpdateFinalReadingMutation() {
       }),
     onError: (error) => {
       // The axios interceptor already attempted a refresh; a 401 here means the token is
-      // unrecoverable, so end the session and let ProtectedRoute send the user to login.
+      // unrecoverable, so end the session and let ProtectedRoute send the user to login. It is
+      // the telemetry service's 401, not an Auth API rejection, so other tabs keep their session.
       if (error instanceof UpdateFinalReadingError && error.kind === 'unauthorized') {
-        useAuthStore.getState().setSessionExpired()
+        useAuthStore.getState().setSessionExpired({ notifyOtherTabs: false })
       }
     },
   })

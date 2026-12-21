@@ -15,7 +15,7 @@ const mockSetSessionExpired = jest.fn()
 jest.mock('@/app/store/auth-store', () => {
   const state = {
     user: { tenantCode: 'AS' },
-    setSessionExpired: () => mockSetSessionExpired(),
+    setSessionExpired: (...args: unknown[]) => mockSetSessionExpired(...args),
   }
   return {
     useAuthStore: Object.assign((selector: (s: typeof state) => unknown) => selector(state), {
@@ -195,6 +195,7 @@ describe('useUpdateFinalReadingMutation', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(mockSetSessionExpired).toHaveBeenCalledTimes(1)
+    expect(mockSetSessionExpired).toHaveBeenCalledWith({ notifyOtherTabs: false })
   })
 
   it('does not expire the session on forbidden', async () => {

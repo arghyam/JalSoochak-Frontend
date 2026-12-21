@@ -18,7 +18,8 @@ export interface AuthState {
   login: (payload: LoginRequest) => Promise<string>
   logout: () => Promise<void>
   /** Ends the session after inactivity: clears this tab, tells the others, then revokes the
-   * session on the server. */
+   * session on the server. A tab whose account no longer owns the shared session clears only
+   * itself. */
   endIdleSession: () => Promise<void>
   /** Applies a logout or expiry that happened in another tab. */
   endSessionFromOtherTab: (event: SessionEvent) => void
@@ -50,8 +51,33 @@ const SESSION_EXPIRED_STATE = {
 // its refresh was in flight.
 let sessionEndsFromOtherTabs = 0
 
+/** Only a sign-in replaces the shared refresh cookie, so the last account to sign in owns it. */
+export const SESSION_OWNER_STORAGE_KEY = 'session-owner'
+
+/** Identifies the account a session belongs to. */
+export function getAccountScope(user: AuthUser): string {
+  return JSON.stringify([user.tenantId, user.personId, user.role])
+}
+
 function isSameIdentity(a: AuthUser, b: AuthUser): boolean {
-  return a.personId === b.personId && a.tenantId === b.tenantId && a.role === b.role
+  return getAccountScope(a) === getAccountScope(b)
+}
+
+function recordSessionOwner(user: AuthUser): void {
+  try {
+    localStorage.setItem(SESSION_OWNER_STORAGE_KEY, getAccountScope(user))
+  } catch {
+    // Storage unavailable: every tab counts as the owner.
+  }
+}
+
+function ownsSharedSession(user: AuthUser): boolean {
+  try {
+    const owner = localStorage.getItem(SESSION_OWNER_STORAGE_KEY)
+    return owner === null || owner === getAccountScope(user)
+  } catch {
+    return true
+  }
 }
 
 function clearSessionData(): void {
@@ -73,6 +99,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ loading: true, error: null, sessionExpired: false })
     try {
       const { user, accessToken } = await authApi.login(payload)
+      recordSessionOwner(user)
 
       set({
         accessToken,
@@ -117,8 +144,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 
   endIdleSession: async () => {
+    const { user } = get()
     clearSessionData()
     set(SESSION_EXPIRED_STATE)
+    // Another account signed in after this tab, so the shared session is theirs to keep.
+    if (user && !ownsSharedSession(user)) return
     broadcastSessionEvent('session-expired')
     try {
       await authApi.logout()
@@ -180,6 +210,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   setFromActivation: ({ user, accessToken }: LoginResponse) => {
     const previousUser = get().user
     if (previousUser && !isSameIdentity(previousUser, user)) clearSessionData()
+    recordSessionOwner(user)
     set({ accessToken, user, isAuthenticated: true, error: null, sessionExpired: false })
     if (user.role === AUTH_ROLES.SUPER_ADMIN || user.role === AUTH_ROLES.SUPER_STATE_ADMIN)
       return '/super-user'
@@ -189,14 +220,17 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 
   refreshAccessToken: async () => {
-    if (!get().user) throw new SessionChangedError('signedOut')
+    const { user, accessToken } = get()
+    if (!user) throw new SessionChangedError('signedOut')
+    // Every sign-in and sign-out replaces the token, so a new one means this session has ended.
+    const isSameSession = () => get().accessToken === accessToken
 
     let session: LoginResponse
     try {
       session = await authApi.refresh()
     } catch (error) {
-      // Signed out while the refresh was in flight, so the session didn't expire.
-      if (!get().user) throw new SessionChangedError('signedOut')
+      // The session this refresh was for has already ended, so it didn't expire.
+      if (!isSameSession()) throw new SessionChangedError('signedOut')
       clearSectionOfficerFilters()
       set({
         accessToken: null,
@@ -206,11 +240,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       throw error
     }
 
-    const currentUser = get().user
-    if (!currentUser) throw new SessionChangedError('signedOut')
+    if (!isSameSession()) throw new SessionChangedError('signedOut')
     // The refresh cookie is shared, so another tab may have signed in as someone else. Sign out
     // only this tab: the cookie still holds that tab's valid session.
-    if (!isSameIdentity(currentUser, session.user)) {
+    if (!isSameIdentity(user, session.user)) {
       clearSessionData()
       set(SIGNED_OUT_STATE)
       throw new SessionChangedError('identityChanged')

@@ -3,7 +3,7 @@ import { RouterProvider } from 'react-router-dom'
 import { QueryProvider } from '@/app/providers/query-provider'
 import { ErrorBoundary } from '@/shared/components/common/error-boundary'
 import { router } from '@/app/router'
-import { useAuthStore } from '@/app/store'
+import { getAccountScope, useAuthStore } from '@/app/store'
 import { useIdleTimeout } from '@/shared/hooks/use-idle-timeout'
 import { initAnalytics, setAnalyticsUserProperties } from '@/shared/lib/analytics'
 import { subscribeToSessionEvents } from '@/shared/lib/session-channel'
@@ -16,6 +16,7 @@ function App() {
   const bootstrap = useAuthStore((state) => state.bootstrap)
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const endSessionFromOtherTab = useAuthStore((state) => state.endSessionFromOtherTab)
+  const accountScope = useAuthStore((state) => (state.user ? getAccountScope(state.user) : ''))
 
   useEffect(() => {
     void bootstrap()
@@ -39,6 +40,7 @@ function App() {
   useIdleTimeout({
     onIdle: () => void useAuthStore.getState().endIdleSession(),
     isActive: isAuthenticated,
+    scope: accountScope,
   })
 
   return (
