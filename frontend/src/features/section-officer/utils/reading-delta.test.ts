@@ -19,6 +19,11 @@ describe('formatReadingDelta', () => {
     expect(formatReadingDelta(1.005, 1)).toBe('-0.005')
   })
 
+  it('keeps the precision of readings written in exponent form', () => {
+    expect(formatReadingDelta(0.0000001, 0.0000002)).toBe('+0.0000001')
+    expect(formatReadingDelta(0.00000015, 0.0000001)).toBe('-0.00000005')
+  })
+
   it('uses the precision of the more precise reading', () => {
     expect(formatReadingDelta(100.5, 100.25)).toBe('-0.25')
     expect(formatReadingDelta(100.125, 101)).toBe('+0.875')

@@ -26,7 +26,9 @@ export interface AuthState {
   updateUser: (user: AuthUser) => void
   setFromActivation: (response: LoginResponse) => string
   sessionExpired: boolean
-  setSessionExpired: () => void
+  /** Pass `notifyOtherTabs: false` when the session may still be valid on the server, such as
+   * after a refresh that failed without an auth rejection. */
+  setSessionExpired: (options?: { notifyOtherTabs?: boolean }) => void
   refreshAccessToken: () => Promise<string>
 }
 
@@ -43,6 +45,10 @@ const SESSION_EXPIRED_STATE = {
   sessionExpired: true,
   error: 'Session expired. Please log in again.',
 } satisfies Partial<AuthState>
+
+// Counts session ends announced by other tabs, so bootstrap() can tell that one happened while
+// its refresh was in flight.
+let sessionEndsFromOtherTabs = 0
 
 function isSameIdentity(a: AuthUser, b: AuthUser): boolean {
   return a.personId === b.personId && a.tenantId === b.tenantId && a.role === b.role
@@ -122,14 +128,21 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   },
 
   endSessionFromOtherTab: (event: SessionEvent) => {
+    sessionEndsFromOtherTabs += 1
     if (!get().isAuthenticated) return
     clearSessionData()
     set(event === 'logout' ? SIGNED_OUT_STATE : SESSION_EXPIRED_STATE)
   },
 
   bootstrap: async () => {
+    const sessionEndsBefore = sessionEndsFromOtherTabs
     try {
       const { user, accessToken } = await authApi.refresh()
+      // Another tab ended the session while the refresh was in flight.
+      if (sessionEndsFromOtherTabs !== sessionEndsBefore) {
+        set({ ...SIGNED_OUT_STATE, isBootstrapping: false })
+        return
+      }
       set({
         isBootstrapping: false,
         accessToken,
@@ -154,10 +167,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
-  setSessionExpired: () => {
+  setSessionExpired: ({ notifyOtherTabs = true } = {}) => {
     clearSessionData()
     set(SESSION_EXPIRED_STATE)
-    broadcastSessionEvent('session-expired')
+    if (notifyOtherTabs) broadcastSessionEvent('session-expired')
   },
 
   updateUser: (user: AuthUser) => {

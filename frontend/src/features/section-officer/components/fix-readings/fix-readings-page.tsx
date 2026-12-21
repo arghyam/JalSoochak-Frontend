@@ -196,6 +196,9 @@ export function FixReadingsPage() {
     setSearchQuery(schemeName)
     setIsDropdownOpen(false)
     reset()
+    // A different name changes the query key, which fetches. The same name keeps the key, and its
+    // cached result may be as old as the search, so refetch explicitly.
+    if (schemeName.trim() === debouncedSearch.trim()) void refetch()
   }
 
   function handleClearSearch() {

@@ -42,6 +42,13 @@ apiClient.interceptors.request.use(
   }
 )
 
+/** A 4xx means the server refused the refresh, so the shared session is gone. A network error,
+ * timeout, 408, 429 or 5xx says nothing about the session. */
+function isRefreshRejected(error: unknown): boolean {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429
+}
+
 let isRefreshing = false
 const pendingRequests: Array<{
   resolve: (token: string) => void
@@ -109,7 +116,10 @@ apiClient.interceptors.response.use(
       }
       pendingRequests.length = 0
       // The store has already handled a session change, and the shared session may still be valid.
-      if (!(refreshError instanceof SessionChangedError)) setSessionExpired()
+      if (!(refreshError instanceof SessionChangedError)) {
+        // A transient failure ends only this tab's session; the others may still refresh.
+        setSessionExpired({ notifyOtherTabs: isRefreshRejected(refreshError) })
+      }
       return Promise.reject(refreshError)
     } finally {
       isRefreshing = false

@@ -1,5 +1,8 @@
+/** Counts decimal places, including those of values String() writes in exponent form ("1e-7"). */
 function countDecimals(value: number): number {
-  return String(value).split('.')[1]?.length ?? 0
+  const [mantissa, exponent = '0'] = String(value).split('e')
+  const fractionDigits = mantissa.split('.')[1]?.length ?? 0
+  return Math.max(0, fractionDigits - Number(exponent))
 }
 
 /**

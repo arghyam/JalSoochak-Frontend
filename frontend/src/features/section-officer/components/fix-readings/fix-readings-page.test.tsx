@@ -224,6 +224,27 @@ describe('FixReadingsPage', () => {
     expect((screen.getByLabelText('Last Confirmed Reading') as HTMLInputElement).value).toBe('175')
   })
 
+  it('refetches the reading when the picked name matches the search term', async () => {
+    const refetch = jest.fn(() => Promise.resolve())
+    mockUseYesterdayFinalReadingsQuery.mockReturnValue({ ...searchResult, refetch })
+    renderPage()
+
+    await userEvent.type(screen.getByPlaceholderText('Search by scheme name'), 'S2604141918')
+    fireEvent.click(screen.getByRole('option', { name: 'S2604141918' }))
+
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the fetch to the new query key when the picked name differs', async () => {
+    const refetch = jest.fn(() => Promise.resolve())
+    mockUseYesterdayFinalReadingsQuery.mockReturnValue({ ...searchResult, refetch })
+    renderPage()
+
+    await selectScheme()
+
+    expect(refetch).not.toHaveBeenCalled()
+  })
+
   it('disables Update while the reading is being refreshed', async () => {
     mockLookup({ ...searchResult, isFetching: true })
     renderPage()
@@ -289,6 +310,20 @@ describe('FixReadingsPage', () => {
     expect(within(dialog).getByText('300500')).toBeTruthy()
     expect(within(dialog).getByText('+300350')).toBeTruthy()
     expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it("confirms against the picked scheme's refreshed reading", async () => {
+    mockMutation()
+    mockLookup({
+      data: { content: [{ ...mockSchemes[0], yesterdayFinalReading: 175 }], totalElements: 1 },
+      isLoading: false,
+    })
+    renderPage()
+
+    const dialog = await openConfirmation('300')
+
+    expect(within(dialog).getByText('175')).toBeTruthy()
+    expect(within(dialog).getByText('+125')).toBeTruthy()
   })
 
   it('does not update when the confirmation is cancelled', async () => {

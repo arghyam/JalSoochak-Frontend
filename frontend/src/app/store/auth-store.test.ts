@@ -133,6 +133,32 @@ describe('useAuthStore', () => {
     expect(useAuthStore.getState().accessToken).toBe('refreshed')
   })
 
+  it('bootstrap stays signed out when another tab ends the session during the refresh', async () => {
+    useAuthStore.setState({ isBootstrapping: true })
+    mockedAuth.refresh.mockImplementation(async () => {
+      useAuthStore.getState().endSessionFromOtherTab('logout')
+      return { user: stateAdminUser, accessToken: 'late' }
+    })
+
+    await useAuthStore.getState().bootstrap()
+
+    expect(useAuthStore.getState()).toMatchObject({
+      isBootstrapping: false,
+      isAuthenticated: false,
+      accessToken: null,
+      user: null,
+    })
+  })
+
+  it('bootstrap ignores a session end that happened before it started', async () => {
+    useAuthStore.getState().endSessionFromOtherTab('session-expired')
+    mockedAuth.refresh.mockResolvedValue({ user: stateAdminUser, accessToken: 'fresh' })
+
+    await useAuthStore.getState().bootstrap()
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
+  })
+
   it('bootstrap clears session state when refresh fails', async () => {
     mockedAuth.refresh.mockRejectedValue(new Error('expired'))
 
@@ -200,6 +226,16 @@ describe('useAuthStore', () => {
     expect(document.title).toBe('JalSoochak')
     expect(mockedClearFilters).toHaveBeenCalled()
     expect(mockedBroadcast).toHaveBeenCalledWith('session-expired')
+  })
+
+  it('setSessionExpired can expire only this tab', () => {
+    signIn()
+
+    useAuthStore.getState().setSessionExpired({ notifyOtherTabs: false })
+
+    expect(useAuthStore.getState().sessionExpired).toBe(true)
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+    expect(mockedBroadcast).not.toHaveBeenCalled()
   })
 
   it('refreshAccessToken rethrows and clears auth on failure', async () => {
