@@ -43,12 +43,26 @@ jobs:
         run: npm ci
         working-directory: frontend
 
+      - name: Lint
+        run: npm run lint
+        working-directory: frontend
+
+      - name: Check formatting
+        run: npm run format:check
+        working-directory: frontend
+
+      # On main and dev the Docker build runs the same build.
+      - name: Type-check and build
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev'
+        run: npm run build
+        working-directory: frontend
+
       - name: Run tests with coverage
         run: npm test -- --coverage --watchAll=false
         working-directory: frontend
 
       - name: SonarQube Scan
-        uses: sonarsource/sonarqube-scan-action@master
+        uses: sonarsource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -82,15 +96,7 @@ jobs:
           ECR_REGISTRY: ${{ steps.ecr-login.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker build \
-          --build-arg DEFAULT_AVERAGE_MEMBERS_PER_HOUSEHOLD=5 \
-          --build-arg DEFAULT_WATER_NORM_LITERS_PER_PERSON_PER_DAY=55 \
-          --build-arg MAP_LEGEND_THRESHOLD_GTE_90=80 \
-          --build-arg MAP_LEGEND_THRESHOLD_GTE_70=70 \
-          --build-arg MAP_LEGEND_THRESHOLD_GTE_50=50 \
-          --build-arg MAP_LEGEND_THRESHOLD_GTE_30=30 \
-          --build-arg MAP_LEGEND_THRESHOLD_GTE_0=0 \
-          -t $ECR_REGISTRY/jalsoochak-frontend:$IMAGE_TAG frontend
+          docker build -t $ECR_REGISTRY/jalsoochak-frontend:$IMAGE_TAG frontend
           docker push $ECR_REGISTRY/jalsoochak-frontend:$IMAGE_TAG
 
       - name: Cache Trivy DB
@@ -103,7 +109,7 @@ jobs:
       - name: Run Trivy vulnerability scanner
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
         continue-on-error: true
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master 2026-12-01
         with:
           # Image to scan (use commit SHA for traceability)
           image-ref: ${{ steps.ecr-login.outputs.registry }}/jalsoochak-frontend:${{ github.sha }}
