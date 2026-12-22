@@ -42,13 +42,15 @@
     "saveAndNext": "सहेजें और अगला",
     "next": "अगला",
     "cancel": "रद्द करें",
+    "confirm": "पुष्टि करें",
     "edit": "संपादित करें",
     "delete": "हटाएं",
     "add": "जोड़ें",
     "exportData": "डेटा निर्यात करें",
     "testSend": "परीक्षण भेजें",
     "goToDashboard": "डैशबोर्ड पर जाएं",
-    "goToLogin": "लॉग इन पर जाएं"
+    "goToLogin": "लॉग इन पर जाएं",
+    "reload": "फिर से लोड करें"
   },
 
   "status": {

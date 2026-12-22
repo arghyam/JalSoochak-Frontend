@@ -414,6 +414,10 @@
       "statusUpdateFailed": "Failed to update status. Please try again.",
       "statusUpdateSuccess": "Status updated successfully."
     },
+    "confirmStatusChange": {
+      "title": "Change status?",
+      "message": "Change the {{status}} of {{scheme}} from {{from}} to {{to}}?"
+    },
     "aria": {
       "statsSection": "Scheme sync statistics",
       "searchSchemes": "Search schemes by name",

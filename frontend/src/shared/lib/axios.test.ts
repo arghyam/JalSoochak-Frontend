@@ -220,33 +220,87 @@ describe('apiClient response interceptor', () => {
     expect(result.data).toEqual({ ok: true })
   })
 
-  it('calls setSessionExpired when refresh fails', async () => {
-    const setSessionExpired = jest.fn()
-    const refreshAccessToken = jest
-      .fn<() => Promise<string>>()
-      .mockRejectedValue(new Error('refresh failed'))
-    mockGetState.mockReturnValue({
-      accessToken: 'old',
-      refreshAccessToken,
-      setSessionExpired,
-    })
-    const { apiClient } = await import('./axios')
-    const err = new AxiosError('Unauthorized')
-    err.response = {
-      status: 401,
-      data: {},
-      statusText: '',
-      headers: {},
-      config: { url: '/api/v1/resource', headers: {} } as InternalAxiosRequestConfig,
+  function refreshFailure(status?: number): AxiosError {
+    const err = new AxiosError('refresh failed')
+    if (status !== undefined) {
+      err.response = {
+        status,
+        data: {},
+        statusText: '',
+        headers: {},
+        config: { url: '/api/v1/auth/refresh', headers: {} } as InternalAxiosRequestConfig,
+      }
     }
-    err.config = { url: '/api/v1/resource', headers: {} } as InternalAxiosRequestConfig
+    return err
+  }
 
-    await expect(
-      apiClient.get('/api/v1/resource', { adapter: () => Promise.reject(err) })
-    ).rejects.toThrow()
+  it.each([
+    { label: '400', error: refreshFailure(400), notifyOtherTabs: true },
+    { label: '401', error: refreshFailure(401), notifyOtherTabs: true },
+    { label: '403', error: refreshFailure(403), notifyOtherTabs: true },
+    { label: '408', error: refreshFailure(408), notifyOtherTabs: false },
+    { label: '429', error: refreshFailure(429), notifyOtherTabs: false },
+    { label: '502', error: refreshFailure(502), notifyOtherTabs: false },
+    { label: 'a network error', error: refreshFailure(), notifyOtherTabs: false },
+    { label: 'a non-HTTP error', error: new Error('bad token'), notifyOtherTabs: false },
+  ])(
+    'expires the session (notifyOtherTabs: $notifyOtherTabs) when refresh fails with $label',
+    async ({ error, notifyOtherTabs }) => {
+      const setSessionExpired = jest.fn()
+      mockGetState.mockReturnValue({
+        accessToken: 'old',
+        refreshAccessToken: jest.fn<() => Promise<string>>().mockRejectedValue(error),
+        setSessionExpired,
+      })
+      const { apiClient } = await import('./axios')
+      const err = new AxiosError('Unauthorized')
+      err.response = {
+        status: 401,
+        data: {},
+        statusText: '',
+        headers: {},
+        config: { url: '/api/v1/resource', headers: {} } as InternalAxiosRequestConfig,
+      }
+      err.config = { url: '/api/v1/resource', headers: {} } as InternalAxiosRequestConfig
 
-    expect(setSessionExpired).toHaveBeenCalled()
-  })
+      await expect(
+        apiClient.get('/api/v1/resource', { adapter: () => Promise.reject(err) })
+      ).rejects.toBe(error)
+
+      expect(setSessionExpired).toHaveBeenCalledWith({ notifyOtherTabs })
+    }
+  )
+
+  it.each(['signedOut', 'identityChanged'] as const)(
+    'rejects without expiring the session when the refresh aborts with %s',
+    async (kind) => {
+      // Imported after resetModules so it is the class the fresh axios module checks against.
+      const { SessionChangedError } = await import('@/app/store/session-changed-error')
+      const setSessionExpired = jest.fn()
+      const sessionChanged = new SessionChangedError(kind)
+      mockGetState.mockReturnValue({
+        accessToken: 'old',
+        refreshAccessToken: jest.fn<() => Promise<string>>().mockRejectedValue(sessionChanged),
+        setSessionExpired,
+      })
+      const { apiClient } = await import('./axios')
+      const err = new AxiosError('Unauthorized')
+      err.response = {
+        status: 401,
+        data: {},
+        statusText: '',
+        headers: {},
+        config: { url: '/api/v1/resource', headers: {} } as InternalAxiosRequestConfig,
+      }
+      err.config = { url: '/api/v1/resource', headers: {} } as InternalAxiosRequestConfig
+
+      await expect(
+        apiClient.get('/api/v1/resource', { adapter: () => Promise.reject(err) })
+      ).rejects.toBe(sessionChanged)
+
+      expect(setSessionExpired).not.toHaveBeenCalled()
+    }
+  )
 
   it('does not refresh again when retried request returns 401', async () => {
     const refreshAccessToken = jest.fn<() => Promise<string>>().mockResolvedValue('new-tok')

@@ -414,6 +414,10 @@
       "statusUpdateFailed": "স্থিতি আপডেট কৰিব পৰা নগ'ল। অনুগ্ৰহ কৰি পুনৰ চেষ্টা কৰক।",
       "statusUpdateSuccess": "স্থিতি সফলভাৱে আপডেট হৈছে।"
     },
+    "confirmStatusChange": {
+      "title": "স্থিতি সলনি কৰিবনে?",
+      "message": "{{scheme}}ৰ {{status}} {{from}}ৰ পৰা {{to}}লৈ সলনি কৰিবনে?"
+    },
     "aria": {
       "statsSection": "আঁচনি চিংক পৰিসংখ্যা",
       "searchSchemes": "নামেৰে আঁচনি অনুসন্ধান কৰক",

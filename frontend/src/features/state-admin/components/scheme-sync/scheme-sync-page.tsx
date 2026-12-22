@@ -24,13 +24,15 @@ import {
   PageHeader,
   TruncatedCell,
   ToastContainer,
+  ConfirmationDialog,
 } from '@/shared/components/common'
 import type { DataTableColumn, SortDirection } from '@/shared/components/common'
-import type { Scheme } from '../../types/scheme-sync'
+import type { Scheme, UpdateSchemeStatusPayload } from '../../types/scheme-sync'
 import {
   useSchemeCountsQuery,
   useSchemeListQuery,
   useDownloadSchemesReportMutation,
+  useUpdateSchemeStatusMutation,
 } from '../../services/query/use-state-admin-queries'
 import { useAuthStore } from '@/app/store/auth-store'
 import { useDebounce } from '@/shared/hooks/use-debounce'
@@ -43,7 +45,22 @@ import {
   OPERATING_STATUS_CODES,
   getSchemeStatusCount,
   getSchemeStatusOptions,
+  resolveSchemeStatusLabel,
 } from '@/shared/constants/scheme-status'
+import type { SchemeStatusDimension, SchemeStatusOption } from '@/shared/constants/scheme-status'
+
+interface StatusChange {
+  scheme: Scheme
+  statusType: SchemeStatusDimension
+  option: SchemeStatusOption
+}
+
+// Always PATCH the canonical English label, never the translated one.
+function buildStatusPayload({ statusType, option }: StatusChange): UpdateSchemeStatusPayload {
+  return statusType === 'workStatus'
+    ? { workStatus: option.value }
+    : { operatingStatus: option.value }
+}
 
 export function SchemeSyncPage() {
   const { t } = useTranslation('state-admin')
@@ -56,6 +73,7 @@ export function SchemeSyncPage() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [sortDir, setSortDir] = useState<string>('')
+  const [statusChange, setStatusChange] = useState<StatusChange | null>(null)
   const debouncedSearch = useDebounce(searchQuery, 400)
 
   // Reset to page 1 whenever any filter changes.
@@ -93,6 +111,8 @@ export function SchemeSyncPage() {
   const { data: counts, isLoading: countsLoading } = useSchemeCountsQuery(tenantCode)
   const toast = useToast()
   const { mutate: scheduleSchemeReport } = useDownloadSchemesReportMutation()
+  const { mutate: updateSchemeStatus, isPending: isStatusUpdating } =
+    useUpdateSchemeStatusMutation()
 
   const { download: handleReport, isDownloading: isReportPending } = useFileDownload({
     getDownloadUrl: () =>
@@ -131,6 +151,39 @@ export function SchemeSyncPage() {
     setOperatingStatusFilter('')
     setSearchQuery('')
   }
+
+  const handleConfirmStatusChange = () => {
+    if (!statusChange) return
+    updateSchemeStatus(
+      {
+        schemeId: statusChange.scheme.id,
+        tenantCode,
+        payload: buildStatusPayload(statusChange),
+      },
+      {
+        onSuccess: () => toast.success(t('schemeSync.messages.statusUpdateSuccess')),
+        onError: () => toast.error(t('schemeSync.messages.statusUpdateFailed')),
+        onSettled: () => setStatusChange(null),
+      }
+    )
+  }
+
+  const getStatusChangeMessage = ({ scheme, statusType, option }: StatusChange) =>
+    t('schemeSync.confirmStatusChange.message', {
+      status: t(`schemeSync.table.${statusType}`),
+      scheme: scheme.schemeName,
+      from: resolveSchemeStatusLabel(t, statusType, { label: scheme[statusType] }),
+      to: option.label,
+    })
+
+  const renderStatusChip = (scheme: Scheme, statusType: SchemeStatusDimension) => (
+    <SchemeStatusChip
+      schemeId={scheme.id}
+      statusType={statusType}
+      currentValue={scheme[statusType]}
+      onSelect={(option) => setStatusChange({ scheme, statusType, option })}
+    />
+  )
 
   const handleSort = (_columnKey: string, direction: SortDirection) => {
     if (direction === 'asc') {
@@ -208,14 +261,7 @@ export function SchemeSyncPage() {
       width: '15%',
       minWidth: '170px',
       headerMaxLines: 2,
-      render: (row) => (
-        <SchemeStatusChip
-          schemeId={row.id}
-          statusType="workStatus"
-          currentValue={row.workStatus}
-          tenantCode={tenantCode}
-        />
-      ),
+      render: (row) => renderStatusChip(row, 'workStatus'),
     },
     {
       key: 'operatingStatus',
@@ -224,14 +270,7 @@ export function SchemeSyncPage() {
       width: '16%',
       minWidth: '180px',
       headerMaxLines: 2,
-      render: (row) => (
-        <SchemeStatusChip
-          schemeId={row.id}
-          statusType="operatingStatus"
-          currentValue={row.operatingStatus}
-          tenantCode={tenantCode}
-        />
-      ),
+      render: (row) => renderStatusChip(row, 'operatingStatus'),
     },
   ]
 
@@ -458,6 +497,14 @@ export function SchemeSyncPage() {
       />
 
       <UploadSchemesModal isOpen={isUploadOpen} onClose={() => setIsUploadOpen(false)} />
+      <ConfirmationDialog
+        open={statusChange !== null}
+        onClose={() => setStatusChange(null)}
+        onConfirm={handleConfirmStatusChange}
+        title={t('schemeSync.confirmStatusChange.title')}
+        message={statusChange ? getStatusChangeMessage(statusChange) : null}
+        isLoading={isStatusUpdating}
+      />
       <ToastContainer toasts={toast.toasts} onRemove={toast.removeToast} />
     </Box>
   )

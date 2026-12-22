@@ -2,21 +2,21 @@ import { describe, expect, it, jest, afterEach } from '@jest/globals'
 import { AxiosError } from 'axios'
 import {
   authApi,
-  buildSetPasswordRequest,
-  buildUpdateProfileRequest,
   ChangePasswordError,
   InviteError,
   LoginError,
   ResetPasswordError,
 } from './auth-api'
-import apiClient from '@/shared/lib/axios'
+import apiClient, { publicApiClient } from '@/shared/lib/axios'
 
 jest.mock('@/shared/lib/axios', () => ({
   __esModule: true,
-  default: { post: jest.fn(), get: jest.fn(), put: jest.fn(), patch: jest.fn() },
+  default: { post: jest.fn(), get: jest.fn(), patch: jest.fn() },
+  publicApiClient: { post: jest.fn(), get: jest.fn() },
 }))
 
 const mockedClient = apiClient as jest.Mocked<typeof apiClient>
+const mockedPublicClient = publicApiClient as jest.Mocked<typeof publicApiClient>
 
 const tokenPayload = {
   access_token: 'token',
@@ -39,37 +39,6 @@ function axiosErrorWithStatus(status: number): AxiosError {
 describe('authApi', () => {
   afterEach(() => {
     jest.clearAllMocks()
-  })
-
-  it('buildSetPasswordRequest omits empty tenant values', () => {
-    expect(
-      buildSetPasswordRequest({
-        userId: '1',
-        emailId: 'a@b.com',
-        newPassword: 'a',
-        confirmPassword: 'a',
-      })
-    ).toEqual({ userId: '1', emailId: 'a@b.com', newPassword: 'a', confirmPassword: 'a' })
-  })
-
-  it('buildSetPasswordRequest includes tenant fields when provided', () => {
-    expect(
-      buildSetPasswordRequest({
-        userId: '1',
-        emailId: 'a@b.com',
-        newPassword: 'a',
-        confirmPassword: 'a',
-        tenantCode: 'MH',
-        tenantId: '10',
-      })
-    ).toEqual({
-      userId: '1',
-      emailId: 'a@b.com',
-      newPassword: 'a',
-      confirmPassword: 'a',
-      tenantCode: 'MH',
-      tenantId: '10',
-    })
   })
 
   it('maps login response to user payload', async () => {
@@ -184,168 +153,8 @@ describe('authApi', () => {
     expect(mockedClient.post).toHaveBeenCalledWith('/api/v1/auth/logout')
   })
 
-  it('register posts full payload', async () => {
-    mockedClient.post.mockResolvedValueOnce({} as never)
-    const payload = {
-      firstName: 'A',
-      lastName: 'B',
-      email: 'e@e.com',
-      phoneNumber: '1',
-      password: 'secret',
-      personType: 'ADMIN',
-      tenantId: '10',
-    }
-    await authApi.register(payload)
-    expect(mockedClient.post).toHaveBeenCalledWith('/api/v1/auth/register', payload)
-  })
-
-  it('createPassword succeeds without optional headers', async () => {
-    mockedClient.post.mockResolvedValueOnce({} as never)
-    await authApi.createPassword({
-      userId: '1',
-      emailId: 'a@b.com',
-      newPassword: 'x',
-      confirmPassword: 'x',
-    })
-    expect(mockedClient.post).toHaveBeenCalledWith(
-      '/api/v2/user/set-password',
-      { userId: '1', emailId: 'a@b.com', newPassword: 'x', confirmPassword: 'x' },
-      { headers: undefined }
-    )
-  })
-
-  it('createPassword sends tenant headers when provided', async () => {
-    mockedClient.post.mockResolvedValueOnce({} as never)
-    await authApi.createPassword({
-      userId: '1',
-      emailId: 'a@b.com',
-      newPassword: 'x',
-      confirmPassword: 'x',
-      tenantCode: 'MH',
-      tenantId: '9',
-    })
-    expect(mockedClient.post).toHaveBeenCalledWith(
-      '/api/v2/user/set-password',
-      expect.any(Object),
-      expect.objectContaining({
-        headers: { 'X-Tenant-Code': 'MH', 'tenant-id': '9' },
-      })
-    )
-  })
-
-  it('createPassword surfaces axios response message', async () => {
-    const err = new AxiosError('fail')
-    err.response = { data: { message: 'Weak password' }, status: 400 } as never
-    mockedClient.post.mockRejectedValueOnce(err)
-    await expect(
-      authApi.createPassword({
-        userId: '1',
-        emailId: 'a@b.com',
-        newPassword: 'x',
-        confirmPassword: 'x',
-      })
-    ).rejects.toThrow('Weak password')
-  })
-
-  it('createPassword falls back to Error message when not axios', async () => {
-    mockedClient.post.mockRejectedValueOnce(new Error('network down'))
-    await expect(
-      authApi.createPassword({
-        userId: '1',
-        emailId: 'a@b.com',
-        newPassword: 'x',
-        confirmPassword: 'x',
-      })
-    ).rejects.toThrow('network down')
-  })
-
-  it('createPassword uses generic message for non-Error rejection', async () => {
-    mockedClient.post.mockRejectedValueOnce('weird')
-    await expect(
-      authApi.createPassword({
-        userId: '1',
-        emailId: 'a@b.com',
-        newPassword: 'x',
-        confirmPassword: 'x',
-      })
-    ).rejects.toThrow('Failed to create password.')
-  })
-
-  it('getUserProfile returns data on success', async () => {
-    const profile = {
-      userId: '1',
-      firstName: 'F',
-      lastName: 'L',
-      primaryEmail: 'a@b.com',
-      primaryNumber: '1',
-      role: 'R',
-      status: 'ACTIVE',
-      createdAt: '',
-      updatedAt: '',
-    }
-    mockedClient.get.mockResolvedValueOnce({ data: profile } as never)
-    await expect(authApi.getUserProfile('1')).resolves.toEqual(profile)
-  })
-
-  it('getUserProfile passes optional headers', async () => {
-    mockedClient.get.mockResolvedValueOnce({ data: {} } as never)
-    await authApi.getUserProfile('1', { tenantCode: 'MH', tenantId: '9' })
-    expect(mockedClient.get).toHaveBeenCalledWith('/api/v2/user/1', {
-      headers: { 'X-Tenant-Code': 'MH', 'tenant-id': '9' },
-    })
-  })
-
-  it('getUserProfile maps axios error message', async () => {
-    const err = new AxiosError('x')
-    err.response = { data: { message: 'missing' }, status: 404 } as never
-    mockedClient.get.mockRejectedValueOnce(err)
-    await expect(authApi.getUserProfile('1')).rejects.toThrow('missing')
-  })
-
-  it('changePassword posts payload', async () => {
-    mockedClient.post.mockResolvedValueOnce({} as never)
-    await authApi.changePassword('9', {
-      currentPassword: 'a',
-      newPassword: 'b',
-      confirmPassword: 'b',
-    })
-    expect(mockedClient.post).toHaveBeenCalledWith('/api/v2/user/9/change-password', {
-      currentPassword: 'a',
-      newPassword: 'b',
-      confirmPassword: 'b',
-    })
-  })
-
-  it('changePassword prefers axios message on failure', async () => {
-    const err = new AxiosError('x')
-    err.response = { data: { message: 'Policy' }, status: 400 } as never
-    mockedClient.post.mockRejectedValueOnce(err)
-    await expect(
-      authApi.changePassword('1', {
-        currentPassword: 'a',
-        newPassword: 'b',
-        confirmPassword: 'b',
-      })
-    ).rejects.toThrow('Policy')
-  })
-
-  it('updateProfile puts with optional headers', async () => {
-    mockedClient.put.mockResolvedValueOnce({} as never)
-    const body = {
-      role: 'R',
-      firstname: 'F',
-      lastname: 'L',
-      primaryemail: 'a@b.com',
-      primarynumber: '1',
-    }
-    await authApi.updateProfile('2', body, { tenantCode: 'TN' })
-    expect(mockedClient.put).toHaveBeenCalledWith('/api/v2/user/2', body, {
-      headers: { 'X-Tenant-Code': 'TN' },
-    })
-  })
-
   it('getInviteInfo returns envelope data', async () => {
-    mockedClient.get.mockResolvedValueOnce({
+    mockedPublicClient.get.mockResolvedValueOnce({
       data: {
         data: {
           email: 'e@e.com',
@@ -359,7 +168,7 @@ describe('authApi', () => {
     } as never)
     const res = await authApi.getInviteInfo('tok')
     expect(res.email).toBe('e@e.com')
-    expect(mockedClient.get).toHaveBeenCalledWith('/api/v1/auth/invites', {
+    expect(mockedPublicClient.get).toHaveBeenCalledWith('/api/v1/auth/invites', {
       params: { token: 'tok' },
     })
   })
@@ -370,14 +179,14 @@ describe('authApi', () => {
     [409, 'alreadyActivated'],
     [500, 'unknown'],
   ] as const)('getInviteInfo maps HTTP %i to a %s InviteError', async (status, kind) => {
-    mockedClient.get.mockRejectedValueOnce(axiosErrorWithStatus(status))
+    mockedPublicClient.get.mockRejectedValueOnce(axiosErrorWithStatus(status))
     const error = await authApi.getInviteInfo('bad').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(InviteError)
     expect((error as InviteError).kind).toBe(kind)
   })
 
   it('getInviteInfo maps a network failure to an unknown InviteError', async () => {
-    mockedClient.get.mockRejectedValueOnce(new Error('Network Error'))
+    mockedPublicClient.get.mockRejectedValueOnce(new Error('Network Error'))
     const error = await authApi.getInviteInfo('bad').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(InviteError)
     expect((error as InviteError).kind).toBe('unknown')
@@ -413,6 +222,18 @@ describe('authApi', () => {
     }
     mockedClient.patch.mockResolvedValueOnce({ data: { data: me } } as never)
     await expect(authApi.updateMyProfile({ firstName: 'G' })).resolves.toEqual(me)
+  })
+
+  it('getMyProfile rethrows the original error', async () => {
+    const err = axiosErrorWithStatus(500)
+    mockedClient.get.mockRejectedValueOnce(err)
+    await expect(authApi.getMyProfile()).rejects.toBe(err)
+  })
+
+  it('updateMyProfile rethrows the original error', async () => {
+    const err = axiosErrorWithStatus(400)
+    mockedClient.patch.mockRejectedValueOnce(err)
+    await expect(authApi.updateMyProfile({ firstName: 'G' })).rejects.toBe(err)
   })
 
   it.each([
@@ -451,7 +272,7 @@ describe('authApi', () => {
   })
 
   it('activateAccount returns login response', async () => {
-    mockedClient.post.mockResolvedValueOnce({ data: { data: tokenPayload } } as never)
+    mockedPublicClient.post.mockResolvedValueOnce({ data: { data: tokenPayload } } as never)
     const res = await authApi.activateAccount({
       inviteToken: 't',
       firstName: 'A',
@@ -463,7 +284,7 @@ describe('authApi', () => {
   })
 
   it('activateAccount throws when access_token missing', async () => {
-    mockedClient.post.mockResolvedValueOnce({
+    mockedPublicClient.post.mockResolvedValueOnce({
       data: { data: { ...tokenPayload, access_token: '' } },
     } as never)
     const error = await authApi
@@ -485,7 +306,7 @@ describe('authApi', () => {
     [409, 'alreadyActivated'],
     [500, 'unknown'],
   ] as const)('activateAccount maps HTTP %i to a %s InviteError', async (status, kind) => {
-    mockedClient.post.mockRejectedValueOnce(axiosErrorWithStatus(status))
+    mockedPublicClient.post.mockRejectedValueOnce(axiosErrorWithStatus(status))
     const error = await authApi
       .activateAccount({
         inviteToken: 't',
@@ -499,17 +320,16 @@ describe('authApi', () => {
     expect((error as InviteError).kind).toBe(kind)
   })
 
-  it('forgotPassword error path uses axios message', async () => {
-    const err = new AxiosError('x')
-    err.response = { data: { message: 'Rate limit' }, status: 429 } as never
-    mockedClient.post.mockRejectedValueOnce(err)
-    await expect(authApi.forgotPassword({ email: 'a@b.com' })).rejects.toThrow('Rate limit')
+  it('forgotPassword rethrows the original error', async () => {
+    const err = axiosErrorWithStatus(429)
+    mockedPublicClient.post.mockRejectedValueOnce(err)
+    await expect(authApi.forgotPassword({ email: 'a@b.com' })).rejects.toBe(err)
   })
 
   it('resetPassword posts payload', async () => {
-    mockedClient.post.mockResolvedValueOnce({} as never)
+    mockedPublicClient.post.mockResolvedValueOnce({} as never)
     await authApi.resetPassword({ token: 't', newPassword: 'n' })
-    expect(mockedClient.post).toHaveBeenCalledWith('/api/v1/auth/reset-password', {
+    expect(mockedPublicClient.post).toHaveBeenCalledWith('/api/v1/auth/reset-password', {
       token: 't',
       newPassword: 'n',
     })
@@ -519,7 +339,7 @@ describe('authApi', () => {
     [400, 'rejected'],
     [500, 'unknown'],
   ] as const)('resetPassword maps HTTP %i to a %s ResetPasswordError', async (status, kind) => {
-    mockedClient.post.mockRejectedValueOnce(axiosErrorWithStatus(status))
+    mockedPublicClient.post.mockRejectedValueOnce(axiosErrorWithStatus(status))
     const error = await authApi
       .resetPassword({ token: 't', newPassword: 'n' })
       .catch((e: unknown) => e)
@@ -528,17 +348,17 @@ describe('authApi', () => {
   })
 
   it('forgotPassword completes when post succeeds', async () => {
-    mockedClient.post.mockResolvedValueOnce({} as never)
+    mockedPublicClient.post.mockResolvedValueOnce({} as never)
     await authApi.forgotPassword({ email: 'a@b.com' })
-    expect(mockedClient.post).toHaveBeenCalledWith('/api/v1/auth/forgot-password', {
+    expect(mockedPublicClient.post).toHaveBeenCalledWith('/api/v1/auth/forgot-password', {
       email: 'a@b.com',
     })
   })
 
   it('forgotPassword includes captchaToken when provided', async () => {
-    mockedClient.post.mockResolvedValueOnce({} as never)
+    mockedPublicClient.post.mockResolvedValueOnce({} as never)
     await authApi.forgotPassword({ email: 'a@b.com', captchaToken: 'tok' })
-    expect(mockedClient.post).toHaveBeenCalledWith('/api/v1/auth/forgot-password', {
+    expect(mockedPublicClient.post).toHaveBeenCalledWith('/api/v1/auth/forgot-password', {
       email: 'a@b.com',
       captchaToken: 'tok',
     })
@@ -556,41 +376,25 @@ describe('authApi', () => {
     })
   })
 
-  it('buildUpdateProfileRequest includes non-empty secondary fields', () => {
-    expect(
-      buildUpdateProfileRequest({
-        role: 'R',
-        firstName: 'F',
-        lastName: 'L',
-        primaryEmail: 'a@b.com',
-        primaryNumber: '999',
-        secondaryEmail: 's@b.com',
-        secondaryNumber: '888',
-      })
-    ).toEqual(
-      expect.objectContaining({
-        secondaryemail: 's@b.com',
-        secondarynumber: '888',
-      })
-    )
-  })
+  it('sends the unauthenticated auth calls without the session client', async () => {
+    mockedPublicClient.get.mockResolvedValueOnce({ data: { data: {} } } as never)
+    mockedPublicClient.post
+      .mockResolvedValueOnce({ data: { data: tokenPayload } } as never)
+      .mockResolvedValueOnce({} as never)
+      .mockResolvedValueOnce({} as never)
 
-  it('buildUpdateProfileRequest excludes empty optional values', () => {
-    expect(
-      buildUpdateProfileRequest({
-        role: 'R',
-        firstName: 'F',
-        lastName: 'L',
-        primaryEmail: 'a@b.com',
-        primaryNumber: '999',
-        secondaryEmail: '',
-      })
-    ).toEqual({
-      role: 'R',
-      firstname: 'F',
-      lastname: 'L',
-      primaryemail: 'a@b.com',
-      primarynumber: '999',
+    await authApi.getInviteInfo('tok')
+    await authApi.activateAccount({
+      inviteToken: 't',
+      firstName: 'A',
+      lastName: 'B',
+      phoneNumber: '1',
+      password: 'p',
     })
+    await authApi.forgotPassword({ email: 'a@b.com' })
+    await authApi.resetPassword({ token: 't', newPassword: 'n' })
+
+    expect(mockedClient.get).not.toHaveBeenCalled()
+    expect(mockedClient.post).not.toHaveBeenCalled()
   })
 })

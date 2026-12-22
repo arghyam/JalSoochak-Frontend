@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/jest-globals'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, jest, beforeEach } from '@jest/globals'
 import { renderWithProviders } from '@/test/render-with-providers'
@@ -18,24 +18,42 @@ jest.mock('@/app/store/auth-store', () => ({
 const mockUseSchemeListQuery = jest.fn()
 const mockUseSchemeCountsQuery = jest.fn()
 const mockUseDownloadSchemesReportMutation = jest.fn()
+const mockUseUpdateSchemeStatusMutation = jest.fn()
 
 jest.mock('../../services/query/use-state-admin-queries', () => ({
   useSchemeListQuery: (params: unknown) => mockUseSchemeListQuery(params),
   useSchemeCountsQuery: () => mockUseSchemeCountsQuery(),
-  useUpdateSchemeStatusMutation: () => ({ mutate: jest.fn(), isPending: false }),
+  useUpdateSchemeStatusMutation: () => mockUseUpdateSchemeStatusMutation(),
   useDownloadSchemesReportMutation: () => mockUseDownloadSchemesReportMutation(),
 }))
 
+// Picking from the real chip's menu is covered in its own test; here a click picks a fixed option.
 jest.mock('./scheme-status-chip', () => ({
   SchemeStatusChip: ({
     currentValue,
     statusType,
     schemeId,
+    onSelect,
   }: {
     currentValue: string
     statusType: string
     schemeId: number
-  }) => <span data-testid={`status-chip-${statusType}-${schemeId}`}>{currentValue}</span>,
+    onSelect: (option: { value: string; label: string; code: number }) => void
+  }) => (
+    <button
+      type="button"
+      data-testid={`status-chip-${statusType}-${schemeId}`}
+      onClick={() =>
+        onSelect(
+          statusType === 'workStatus'
+            ? { value: 'Ongoing', label: 'Ongoing', code: 1 }
+            : { value: 'Non-Operative', label: 'Non-Operative', code: 0 }
+        )
+      }
+    >
+      {currentValue}
+    </button>
+  ),
 }))
 
 jest.mock('./upload-schemes-modal', () => ({
@@ -108,6 +126,7 @@ describe('SchemeSyncPage', () => {
       refetch: jest.fn(),
     })
     mockUseDownloadSchemesReportMutation.mockReturnValue({ mutate: jest.fn(), isPending: false })
+    mockUseUpdateSchemeStatusMutation.mockReturnValue({ mutate: jest.fn(), isPending: false })
     mockUseSchemeCountsQuery.mockReturnValue({
       data: mockCounts,
       isLoading: false,
@@ -463,5 +482,127 @@ describe('SchemeSyncPage', () => {
 
     const plannedFhtcValues = screen.getAllByText(/^200$/)
     expect(plannedFhtcValues.length).toBeGreaterThan(0)
+  })
+
+  // ── Status change ────────────────────────────────────────────────────────────
+
+  describe('status change', () => {
+    type MutateOptions = { onSuccess: () => void; onError: () => void; onSettled: () => void }
+
+    beforeEach(() => {
+      mockUseSchemeListQuery.mockReturnValue({
+        data: { items: mockSchemes, totalElements: 2 },
+        isLoading: false,
+        isError: false,
+        refetch: jest.fn(),
+      })
+    })
+
+    function mockStatusMutation(impl?: (vars: unknown, options: MutateOptions) => void) {
+      const mutate = jest.fn(impl ?? (() => undefined))
+      mockUseUpdateSchemeStatusMutation.mockReturnValue({ mutate, isPending: false })
+      return mutate
+    }
+
+    async function pickStatus(user: ReturnType<typeof userEvent.setup>, chipTestId: string) {
+      await user.click(screen.getByTestId(chipTestId))
+      return screen.findByRole('alertdialog')
+    }
+
+    it('asks for confirmation before changing anything', async () => {
+      const mutate = mockStatusMutation()
+      const user = userEvent.setup()
+      renderWithProviders(<SchemeSyncPage />)
+
+      const dialog = await pickStatus(user, 'status-chip-workStatus-1')
+
+      expect(dialog).toHaveTextContent(
+        'Change the Work Status of Scheme 1 from Completed to Ongoing?'
+      )
+      expect(mutate).not.toHaveBeenCalled()
+    })
+
+    it('changes nothing when cancelled', async () => {
+      const mutate = mockStatusMutation()
+      const user = userEvent.setup()
+      renderWithProviders(<SchemeSyncPage />)
+
+      const dialog = await pickStatus(user, 'status-chip-workStatus-1')
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mutate).not.toHaveBeenCalled()
+    })
+
+    it('sends the canonical work status label on confirm', async () => {
+      const mutate = mockStatusMutation()
+      const user = userEvent.setup()
+      renderWithProviders(<SchemeSyncPage />)
+
+      const dialog = await pickStatus(user, 'status-chip-workStatus-1')
+      await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+
+      expect(mutate).toHaveBeenCalledWith(
+        { schemeId: 1, tenantCode: 'TEST_STATE', payload: { workStatus: 'Ongoing' } },
+        expect.any(Object)
+      )
+    })
+
+    it('sends the operating status for an operating status change', async () => {
+      const mutate = mockStatusMutation()
+      const user = userEvent.setup()
+      renderWithProviders(<SchemeSyncPage />)
+
+      const dialog = await pickStatus(user, 'status-chip-operatingStatus-2')
+      await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+
+      expect(mutate).toHaveBeenCalledWith(
+        { schemeId: 2, tenantCode: 'TEST_STATE', payload: { operatingStatus: 'Non-Operative' } },
+        expect.any(Object)
+      )
+    })
+
+    it('closes the dialog and confirms success', async () => {
+      mockStatusMutation((_vars, { onSuccess, onSettled }) => {
+        onSuccess()
+        onSettled()
+      })
+      const user = userEvent.setup()
+      renderWithProviders(<SchemeSyncPage />)
+
+      const dialog = await pickStatus(user, 'status-chip-workStatus-1')
+      await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+
+      expect(await screen.findByText('Status updated successfully.')).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    })
+
+    it('closes the dialog and reports a failure', async () => {
+      mockStatusMutation((_vars, { onError, onSettled }) => {
+        onError()
+        onSettled()
+      })
+      const user = userEvent.setup()
+      renderWithProviders(<SchemeSyncPage />)
+
+      const dialog = await pickStatus(user, 'status-chip-workStatus-1')
+      await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+
+      expect(
+        await screen.findByText('Failed to update status. Please try again.')
+      ).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    })
+
+    it('blocks the dialog actions while the change is in flight', async () => {
+      mockUseUpdateSchemeStatusMutation.mockReturnValue({ mutate: jest.fn(), isPending: true })
+      const user = userEvent.setup()
+      renderWithProviders(<SchemeSyncPage />)
+
+      const dialog = await pickStatus(user, 'status-chip-workStatus-1')
+
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: /confirm/i })).toBeDisabled()
+    })
   })
 })

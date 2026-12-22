@@ -1,16 +1,19 @@
 import { AxiosError } from 'axios'
 import { RequestOtpError, staffAuthApi, VerifyOtpError } from './staff-auth-api'
-import apiClient from '@/shared/lib/axios'
+import apiClient, { publicApiClient } from '@/shared/lib/axios'
 
 jest.mock('@/shared/lib/axios', () => ({
   __esModule: true,
   default: {
-    post: jest.fn(),
     get: jest.fn(),
+  },
+  publicApiClient: {
+    post: jest.fn(),
   },
 }))
 
-const mockPost = apiClient.post as jest.Mock
+// OTP calls are unauthenticated, so they must not go through the session client.
+const mockPost = publicApiClient.post as jest.Mock
 const mockGet = apiClient.get as jest.Mock
 
 const MOCK_ACCESS_TOKEN =

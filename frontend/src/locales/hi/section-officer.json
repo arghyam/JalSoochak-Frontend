@@ -203,7 +203,14 @@
       "updateButton": "अपडेट करें",
       "successMessage": "रीडिंग सफलतापूर्वक अपडेट की गई",
       "clearSearch": "खोज साफ़ करें",
-      "forbiddenMessage": "आपको इस योजना की रीडिंग अपडेट करने की अनुमति नहीं है"
+      "forbiddenMessage": "आपको इस योजना की रीडिंग अपडेट करने की अनुमति नहीं है",
+      "invalidReading": "0 से अधिक रीडिंग दर्ज करें",
+      "readingLoadError": "अंतिम पुष्ट रीडिंग लोड नहीं हो सकी।",
+      "readingUnavailable": "इस योजना की रीडिंग अब उपलब्ध नहीं है। खोज साफ़ करें और योजना फिर से चुनें।",
+      "confirmTitle": "रीडिंग अपडेट करें?",
+      "confirmMessage": "यह {{scheme}} की अंतिम पुष्ट रीडिंग को बदल देगा।",
+      "newReading": "नई रीडिंग",
+      "difference": "अंतर"
     }
   },
   "common": {
