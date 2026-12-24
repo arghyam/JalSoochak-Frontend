@@ -236,8 +236,12 @@
       "copyrightOrg": "PHED অসম"
     },
     "punjab": {
-      "departmentWebsite": "DWSS Punjab",
-      "copyrightOrg": "DWSS Punjab"
+      "departmentWebsite": "DWSS পাঞ্জাব",
+      "copyrightOrg": "DWSS পাঞ্জাব"
+    },
+    "rajasthan": {
+      "departmentWebsite": "PHED ৰাজস্থান",
+      "copyrightOrg": "PHED ৰাজস্থান"
     }
   }
 }

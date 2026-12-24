@@ -51,7 +51,8 @@ interface AppConfig {
    */
   ENABLED_LANGUAGES?: string[]
   /**
-   * Header/footer branding used in single-tenant mode, e.g. `'assam'` or `'punjab'`.
+   * Header/footer branding used in single-tenant mode, e.g. `'assam'`, `'punjab'` or
+   * `'rajasthan'`.
    * Resolved and validated in `src/shared/lib/branding`.
    */
   BRANDING_PROFILE?: string

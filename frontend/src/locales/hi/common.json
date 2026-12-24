@@ -229,15 +229,19 @@
   },
   "branding": {
     "assam": {
-      "departmentWebsite": "PHED Assam",
-      "missionWebsite": "JJM Assam",
+      "departmentWebsite": "PHED असम",
+      "missionWebsite": "JJM असम",
       "phone": "1800-889-3047",
-      "address": "जल जीवन मिशन असम\nPHED Assam, गुवाहाटी",
-      "copyrightOrg": "PHED Assam"
+      "address": "जल जीवन मिशन असम\nPHED असम, गुवाहाटी",
+      "copyrightOrg": "PHED असम"
     },
     "punjab": {
-      "departmentWebsite": "DWSS Punjab",
-      "copyrightOrg": "DWSS Punjab"
+      "departmentWebsite": "DWSS पंजाब",
+      "copyrightOrg": "DWSS पंजाब"
+    },
+    "rajasthan": {
+      "departmentWebsite": "PHED राजस्थान",
+      "copyrightOrg": "PHED राजस्थान"
     }
   }
 }

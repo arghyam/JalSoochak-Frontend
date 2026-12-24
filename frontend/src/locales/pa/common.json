@@ -229,15 +229,19 @@
   },
   "branding": {
     "assam": {
-      "departmentWebsite": "PHED Assam",
-      "missionWebsite": "JJM Assam",
+      "departmentWebsite": "PHED ਅਸਾਮ",
+      "missionWebsite": "JJM ਅਸਾਮ",
       "phone": "1800-889-3047",
-      "address": "ਜਲ ਜੀਵਨ ਮਿਸ਼ਨ ਅਸਾਮ\nPHED Assam, ਗੁਹਾਟੀ",
-      "copyrightOrg": "PHED Assam"
+      "address": "ਜਲ ਜੀਵਨ ਮਿਸ਼ਨ ਅਸਾਮ\nPHED ਅਸਾਮ, ਗੁਹਾਟੀ",
+      "copyrightOrg": "PHED ਅਸਾਮ"
     },
     "punjab": {
       "departmentWebsite": "DWSS ਪੰਜਾਬ",
       "copyrightOrg": "DWSS ਪੰਜਾਬ"
+    },
+    "rajasthan": {
+      "departmentWebsite": "PHED ਰਾਜਸਥਾਨ",
+      "copyrightOrg": "PHED ਰਾਜਸਥਾਨ"
     }
   }
 }
