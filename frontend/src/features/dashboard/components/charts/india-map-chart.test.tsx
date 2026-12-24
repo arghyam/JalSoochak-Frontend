@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
-import { fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
+import i18n from '@/app/i18n'
 import { renderWithProviders } from '@/test/render-with-providers'
 import type { EntityPerformance } from '../../types'
 import { PARENT_BOUNDARY_FEATURE_NAME } from '../../utils/map-registry'
@@ -623,5 +624,28 @@ describe('IndiaMapChart', () => {
     })
 
     expect(content).toContain('Quantity (LPCD): 8.5')
+  })
+
+  it.each([
+    ['en', 'N/A'],
+    ['hi', 'उपलब्ध नहीं'],
+  ])('shows missing tooltip values in the active language (%s)', async (language, expected) => {
+    mockGetMap.mockReturnValue({})
+    await i18n.changeLanguage(language)
+    try {
+      renderWithProviders(<IndiaMapChart data={noDataChartData} />)
+
+      const latestOption = mockEChartsWrapper.mock.calls.at(-1)?.[0]?.option as {
+        tooltip?: { formatter?: (params: unknown) => string }
+      }
+      const content = latestOption.tooltip?.formatter?.({
+        data: { name: 'Region 1', value: -1, metrics: { regularity: -1 } },
+      })
+
+      expect(content?.split(`: ${expected}`)).toHaveLength(3)
+    } finally {
+      cleanup()
+      await i18n.changeLanguage('en')
+    }
   })
 })

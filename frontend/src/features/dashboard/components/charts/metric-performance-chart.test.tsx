@@ -1,5 +1,6 @@
 import { describe, expect, it, jest, beforeAll, afterAll, beforeEach } from '@jest/globals'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import i18n from '@/app/i18n'
 import { renderWithProviders } from '@/test/render-with-providers'
 import type { EntityPerformance } from '../../types'
 import { formatMetricAxisLabel, MetricPerformanceChart } from './metric-performance-chart'
@@ -475,5 +476,26 @@ describe('MetricPerformanceChart', () => {
 
     expect(html).toContain('Dadra and Nagar Haveli and Daman and Diu')
     expect(html).not.toContain('Dadra and\nNagar Haveli...')
+  })
+
+  it('localizes the outlier legend entry and scroll region label', async () => {
+    await i18n.changeLanguage('hi')
+    try {
+      renderWithProviders(
+        <MetricPerformanceChart
+          data={[{ ...chartData[0], quantity: 150 }]}
+          metric="quantity"
+          yAxisLabel="मात्रा (LPCD)"
+          seriesName="मात्रा"
+        />
+      )
+
+      expect(screen.getByText('असामान्य मान')).toBeTruthy()
+      expect(screen.queryByText('Outlier')).toBeNull()
+      expect(screen.getByLabelText('मात्रा (LPCD) चार्ट स्क्रॉल क्षेत्र')).toBeTruthy()
+    } finally {
+      cleanup()
+      await i18n.changeLanguage('en')
+    }
   })
 })

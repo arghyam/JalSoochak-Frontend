@@ -84,6 +84,7 @@
       "districtView": "जिला दृश्य"
     },
     "noMapAvailable": "मानचित्र फिलहाल उपलब्ध नहीं है",
+    "notAvailable": "उपलब्ध नहीं",
     "loading": "मानचित्र लोड हो रहा है...",
     "loadError": "अभी मानचित्र लोड नहीं हो सका।",
     "legend": {
@@ -176,7 +177,8 @@
       "yAxisLabel": "मात्रा (LPCD)",
       "timeYAxisLabel": "मात्रा (लीटर)",
       "seriesName": "मात्रा",
-      "areaSeriesName": "मांग"
+      "areaSeriesName": "मांग",
+      "outlier": "असामान्य मान"
     },
     "regularity": {
       "title": "नियमितता प्रदर्शन",
@@ -207,7 +209,9 @@
     }
   },
   "aria": {
-    "chartInfo": "{{title}} की जानकारी"
+    "chartInfo": "{{title}} की जानकारी",
+    "chartScrollArea": "{{label}} चार्ट स्क्रॉल क्षेत्र",
+    "trendChartScrollArea": "{{label}} रुझान चार्ट स्क्रॉल क्षेत्र"
   },
   "outageAndSubmissionCharts": {
     "ariaViewByBlock": "ब्लॉक जल आपूर्ति बाधा वितरण दृश्य प्रकार",

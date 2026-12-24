@@ -10,6 +10,7 @@ import {
 import { Box, Center, Spinner, useTheme } from '@chakra-ui/react'
 import * as echarts from 'echarts'
 import type { EChartsOption } from 'echarts'
+import { useTranslation } from 'react-i18next'
 import { ChartEmptyState, EChartsWrapper } from '@/shared/components/common'
 import { getBodyText7Style } from '@/shared/components/charts/chart-text-style'
 import { formatIsoDateToDayFirst } from '@/shared/components/charts/axis-label-format'
@@ -70,6 +71,7 @@ export function MonthlyTrendChart({
   dateFormat,
   isLoading = false,
 }: MonthlyTrendChartProps) {
+  const { t } = useTranslation('dashboard')
   const theme = useTheme()
   const bodyText7 = getBodyText7Style(theme)
   const normalizedMaxItems =
@@ -598,7 +600,7 @@ export function MonthlyTrendChart({
           onScroll={updateThumbFromScroll}
           onKeyDown={handleScrollRegionKeyDown}
           tabIndex={shouldScroll ? 0 : -1}
-          aria-label={`${seriesName} trend chart scroll area`}
+          aria-label={t('aria.trendChartScrollArea', { label: seriesName })}
           _focusVisible={{
             outline: '2px solid',
             outlineColor: 'primary.500',

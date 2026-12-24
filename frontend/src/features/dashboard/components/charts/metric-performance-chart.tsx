@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { Box, useBreakpointValue, useTheme } from '@chakra-ui/react'
 import * as echarts from 'echarts'
+import { useTranslation } from 'react-i18next'
 import { EChartsWrapper } from '@/shared/components/common'
 import { formatAxisLabel } from '@/shared/components/charts/axis-label-format'
 import { getBodyText7Style } from '@/shared/components/charts/chart-text-style'
@@ -61,6 +62,7 @@ export function MetricPerformanceChart({
   showAreaLine = false,
   areaSeriesName = 'Demand',
 }: MetricPerformanceChartProps) {
+  const { t } = useTranslation('dashboard')
   const theme = useTheme()
   const bodyText7 = getBodyText7Style(theme)
   const barWidth = useBreakpointValue({ base: 28, sm: 28, md: 42, lg: 66 }) ?? 66
@@ -519,7 +521,9 @@ export function MetricPerformanceChart({
         ]
       : []),
     { label: barSeriesName, color: '#3291D1' },
-    ...(hasOutliers ? [{ label: 'Outlier', color: outlierBarColor }] : []),
+    ...(hasOutliers
+      ? [{ label: t('performanceCharts.quantity.outlier'), color: outlierBarColor }]
+      : []),
   ]
 
   return (
@@ -569,7 +573,7 @@ export function MetricPerformanceChart({
           onScroll={updateThumbFromScroll}
           onKeyDown={handleScrollRegionKeyDown}
           tabIndex={shouldScroll ? 0 : -1}
-          aria-label={`${yAxisLabel} chart scroll area`}
+          aria-label={t('aria.chartScrollArea', { label: yAxisLabel })}
           data-testid="metric-performance-scroll-region"
           _focusVisible={{
             outline: '2px solid',

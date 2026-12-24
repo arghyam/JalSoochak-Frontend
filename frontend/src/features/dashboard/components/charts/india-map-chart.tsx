@@ -134,6 +134,7 @@ export function IndiaMapChart({
     defaultValue: 'Quantity (LPCD)',
   })
   const regularityLabel = t('map.metric.regularity', { defaultValue: 'Regularity' })
+  const notAvailableLabel = t('map.notAvailable')
   const selectedMetricLabel = isRegularityView ? regularityLabel : quantityLabel
   const stateViewLabel = t('map.viewTabs.stateView', { defaultValue: 'State View' })
   const districtViewLabel = t('map.viewTabs.districtView', { defaultValue: 'District View' })
@@ -434,11 +435,11 @@ export function IndiaMapChart({
               typeof name === 'string' && name.includes('::') ? name.split('::')[0] : name
             const safeName = echarts.format.encodeHTML(displayName)
             const formatPercent = (value: number) =>
-              Number.isFinite(value) && value >= 0 ? `${value.toFixed(1)}%` : 'N/A'
+              Number.isFinite(value) && value >= 0 ? `${value.toFixed(1)}%` : notAvailableLabel
             const formatLpcd = (value?: number) =>
               typeof value === 'number' && Number.isFinite(value) && value >= 0
                 ? `${value.toFixed(1)}`
-                : 'N/A'
+                : notAvailableLabel
             return `
               <div style="padding: 8px;">
                 <strong>${safeName}</strong><br/>
@@ -548,6 +549,7 @@ export function IndiaMapChart({
     disableHoverEffect,
     quantityLpcdLabel,
     regularityLabel,
+    notAvailableLabel,
     dynamicGeoJson,
     hoveredRegion,
     isFullscreen,

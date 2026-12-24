@@ -1,4 +1,6 @@
 import { describe, expect, it, jest, beforeAll, afterAll, beforeEach } from '@jest/globals'
+import { cleanup, screen } from '@testing-library/react'
+import i18n from '@/app/i18n'
 import { renderWithProviders } from '@/test/render-with-providers'
 import { MonthlyTrendChart, type MonthlyTrendPoint } from './monthly-trend-chart'
 
@@ -215,5 +217,17 @@ describe('MonthlyTrendChart', () => {
     const formatter = axisOption?.yAxis?.axisLabel?.formatter
     expect(formatter?.(25)).toBe('25')
     expect(formatter?.(25.5)).toBe('25.5')
+  })
+
+  it('localizes the scroll region label', async () => {
+    await i18n.changeLanguage('hi')
+    try {
+      renderWithProviders(<MonthlyTrendChart data={chartData} seriesName="मात्रा" />)
+
+      expect(screen.getByLabelText('मात्रा रुझान चार्ट स्क्रॉल क्षेत्र')).toBeTruthy()
+    } finally {
+      cleanup()
+      await i18n.changeLanguage('en')
+    }
   })
 })

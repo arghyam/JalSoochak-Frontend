@@ -84,6 +84,7 @@
       "districtView": "District View"
     },
     "noMapAvailable": "Map currently unavailable",
+    "notAvailable": "N/A",
     "loading": "Loading map...",
     "loadError": "Unable to load the map right now.",
     "legend": {
@@ -176,7 +177,8 @@
       "yAxisLabel": "Quantity (LPCD)",
       "timeYAxisLabel": "Quantity (Litres)",
       "seriesName": "Quantity",
-      "areaSeriesName": "Demand"
+      "areaSeriesName": "Demand",
+      "outlier": "Outlier"
     },
     "regularity": {
       "title": "Regularity Performance",
@@ -207,7 +209,9 @@
     }
   },
   "aria": {
-    "chartInfo": "{{title}} info"
+    "chartInfo": "{{title}} info",
+    "chartScrollArea": "{{label}} chart scroll area",
+    "trendChartScrollArea": "{{label}} trend chart scroll area"
   },
   "outageAndSubmissionCharts": {
     "ariaViewByBlock": "Block supply outage distribution view by",

@@ -84,6 +84,7 @@
       "districtView": "ਜ਼ਿਲ੍ਹਾ ਦ੍ਰਿਸ਼"
     },
     "noMapAvailable": "ਨਕਸ਼ਾ ਇਸ ਸਮੇਂ ਉਪਲਬਧ ਨਹੀਂ ਹੈ",
+    "notAvailable": "ਉਪਲਬਧ ਨਹੀਂ",
     "loading": "ਨਕਸ਼ਾ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ...",
     "loadError": "ਇਸ ਸਮੇਂ ਨਕਸ਼ਾ ਲੋਡ ਕਰਨ ਵਿੱਚ ਅਸਮਰੱਥ।",
     "legend": {
@@ -176,7 +177,8 @@
       "yAxisLabel": "ਮਾਤਰਾ (LPCD)",
       "timeYAxisLabel": "ਮਾਤਰਾ (ਲੀਟਰ)",
       "seriesName": "ਮਾਤਰਾ",
-      "areaSeriesName": "ਮੰਗ"
+      "areaSeriesName": "ਮੰਗ",
+      "outlier": "ਅਸਧਾਰਨ ਮੁੱਲ"
     },
     "regularity": {
       "title": "ਨਿਯਮਤਤਾ ਕਾਰਗੁਜ਼ਾਰੀ",
@@ -207,7 +209,9 @@
     }
   },
   "aria": {
-    "chartInfo": "{{title}} ਜਾਣਕਾਰੀ"
+    "chartInfo": "{{title}} ਜਾਣਕਾਰੀ",
+    "chartScrollArea": "{{label}} ਚਾਰਟ ਸਕ੍ਰੋਲ ਖੇਤਰ",
+    "trendChartScrollArea": "{{label}} ਰੁਝਾਨ ਚਾਰਟ ਸਕ੍ਰੋਲ ਖੇਤਰ"
   },
   "outageAndSubmissionCharts": {
     "ariaViewByBlock": "ਬਲਾਕ ਸਪਲਾਈ ਠੱਪ ਵੰਡ ਦ੍ਰਿਸ਼ ਦਾ ਆਧਾਰ",
