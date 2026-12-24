@@ -9,7 +9,7 @@ import {
 import type { BrandingProfile } from './branding-profile'
 
 describe('isBrandingProfileId', () => {
-  it.each(['assam', 'punjab'])('accepts the known profile %s', (id) => {
+  it.each(['assam', 'punjab', 'rajasthan'])('accepts the known profile %s', (id) => {
     expect(isBrandingProfileId(id)).toBe(true)
   })
 
@@ -35,8 +35,8 @@ describe('resolveBrandingProfileId', () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('is not set'))
   })
 
-  it('returns a configured profile without warning', () => {
-    expect(resolveBrandingProfileId('punjab')).toBe('punjab')
+  it.each(['punjab', 'rajasthan'])('returns the configured profile %s without warning', (id) => {
+    expect(resolveBrandingProfileId(id)).toBe(id)
     expect(warnSpy).not.toHaveBeenCalled()
   })
 

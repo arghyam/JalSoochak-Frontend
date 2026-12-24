@@ -67,22 +67,22 @@ describe('Header — single-tenant mode', () => {
   })
 })
 
-describe('Header — single-tenant mode with another state profile', () => {
-  const { header: punjab } = BRANDING_PROFILES.punjab
+describe.each(['punjab', 'rajasthan'] as const)('Header — single-tenant mode, %s profile', (id) => {
+  const { header: branding } = BRANDING_PROFILES[id]
 
   beforeEach(() => {
     mockIsSingleTenantMode.mockReturnValue(true)
-    mockGetBrandingProfile.mockReturnValue(BRANDING_PROFILES.punjab)
+    mockGetBrandingProfile.mockReturnValue(BRANDING_PROFILES[id])
   })
 
   it("renders the profile's emblem, heading lines and programme logo", () => {
     renderWithProviders(<Header />)
 
-    expect(screen.getByRole('img', { name: punjab.emblem.alt })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: punjab.partnerLogo.alt })).toBeInTheDocument()
-    expect(screen.getByText(punjab.governmentLine)).toBeInTheDocument()
-    expect(screen.getByText(punjab.departmentLine)).toBeInTheDocument()
-    expect(screen.getByText(punjab.missionLine)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: branding.emblem.alt })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: branding.partnerLogo.alt })).toBeInTheDocument()
+    expect(screen.getByText(branding.governmentLine)).toBeInTheDocument()
+    expect(screen.getByText(branding.departmentLine)).toBeInTheDocument()
+    expect(screen.getByText(branding.missionLine)).toBeInTheDocument()
   })
 
   it('renders none of the Assam branding', () => {
@@ -90,7 +90,7 @@ describe('Header — single-tenant mode with another state profile', () => {
 
     expect(screen.queryByRole('img', { name: /government of assam seal/i })).not.toBeInTheDocument()
     expect(screen.queryByText('Government of Assam')).not.toBeInTheDocument()
-    expect(screen.queryByText('Public Health Engineering Department')).not.toBeInTheDocument()
+    expect(screen.queryByText(BRANDING_PROFILES.assam.header.missionLine)).not.toBeInTheDocument()
   })
 })
 

@@ -189,18 +189,18 @@ describe('Footer — single-tenant mode (SINGLE_TENANT_MODE = true)', () => {
   })
 })
 
-describe('Footer — single-tenant mode with another state profile', () => {
-  const { footer: punjab } = BRANDING_PROFILES.punjab
+describe.each(['punjab', 'rajasthan'] as const)('Footer — single-tenant mode, %s profile', (id) => {
+  const { footer: branding } = BRANDING_PROFILES[id]
 
   beforeEach(() => {
     mockIsSingleTenantMode.mockReturnValue(true)
-    mockGetBrandingProfile.mockReturnValue(BRANDING_PROFILES.punjab)
+    mockGetBrandingProfile.mockReturnValue(BRANDING_PROFILES[id])
   })
 
   it('omits the Contact Us column when the profile has no contact', () => {
     renderWithProviders(<Footer />)
 
-    expect(punjab.contact).toBeNull()
+    expect(branding.contact).toBeNull()
     expect(screen.queryByText('Contact Us')).not.toBeInTheDocument()
   })
 
@@ -208,8 +208,8 @@ describe('Footer — single-tenant mode with another state profile', () => {
     renderWithProviders(<Footer />)
 
     expect(
-      singleTenantCredits().getByRole('link', { name: i18n.t(punjab.copyrightOrg.labelKey) })
-    ).toHaveAttribute('href', punjab.copyrightOrg.href)
+      singleTenantCredits().getByRole('link', { name: i18n.t(branding.copyrightOrg.labelKey) })
+    ).toHaveAttribute('href', branding.copyrightOrg.href)
   })
 
   it("renders Arghyam's social links", () => {
@@ -240,7 +240,7 @@ describe('Footer — single-tenant mode with another state profile', () => {
     renderWithProviders(<Footer />)
 
     const quickLinks = quickLinksSection()
-    for (const { labelKey, href } of punjab.quickLinks) {
+    for (const { labelKey, href } of branding.quickLinks) {
       expect(quickLinks.getByRole('link', { name: i18n.t(labelKey) })).toHaveAttribute('href', href)
     }
   })

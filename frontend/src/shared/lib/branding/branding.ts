@@ -2,10 +2,12 @@ import { getRuntimeConfig } from '@/config/runtime-config'
 import { ASSAM_BRANDING } from './assam-branding'
 import type { BrandingProfile } from './branding-profile'
 import { PUNJAB_BRANDING } from './punjab-branding'
+import { RAJASTHAN_BRANDING } from './rajasthan-branding'
 
 export const BRANDING_PROFILES = {
   assam: ASSAM_BRANDING,
   punjab: PUNJAB_BRANDING,
+  rajasthan: RAJASTHAN_BRANDING,
 } as const satisfies Record<string, BrandingProfile>
 
 export type BrandingProfileId = keyof typeof BRANDING_PROFILES

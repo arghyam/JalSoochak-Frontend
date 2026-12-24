@@ -238,6 +238,10 @@
     "punjab": {
       "departmentWebsite": "DWSS Punjab",
       "copyrightOrg": "DWSS Punjab"
+    },
+    "rajasthan": {
+      "departmentWebsite": "PHED Rajasthan",
+      "copyrightOrg": "PHED Rajasthan"
     }
   }
 }
