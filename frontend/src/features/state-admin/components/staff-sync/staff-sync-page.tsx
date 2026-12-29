@@ -88,7 +88,9 @@ export function StaffSyncPage() {
   )
 
   const { data, isLoading, isError, refetch } = useStaffListQuery(staffParams)
-  const { data: counts, isLoading: countsLoading } = useStaffCountsQuery()
+  const { data: counts, isError: isCountsError } = useStaffCountsQuery()
+  // Never 0 without data: it would read as a real count.
+  const countsPlaceholder = isCountsError ? t('common:na') : '—'
   const { mutate: generateReport } = useGenerateStaffReportMutation()
 
   const { download: handleReport, isDownloading: isReportPending } = useFileDownload({
@@ -413,21 +415,21 @@ export function StaffSyncPage() {
           >
             <StatCard
               title={t('staffSync.stats.totalPumpOperators')}
-              value={countsLoading ? '—' : (counts?.pumpOperators ?? 0)}
+              value={counts?.pumpOperators ?? countsPlaceholder}
               icon={TotalStaffIcon}
               iconBg="#EBF4FA"
               iconColor="#3291D1"
             />
             <StatCard
               title={t('staffSync.stats.totalSubDivisionOfficers')}
-              value={countsLoading ? '—' : (counts?.subDivisionOfficers ?? 0)}
+              value={counts?.subDivisionOfficers ?? countsPlaceholder}
               icon={PumpOperatorIcon}
               iconBg="#F1EEFF"
               iconColor="#584C93"
             />
             <StatCard
               title={t('staffSync.stats.totalSectionOfficers')}
-              value={countsLoading ? '—' : (counts?.sectionOfficers ?? 0)}
+              value={counts?.sectionOfficers ?? countsPlaceholder}
               icon={TotalAdminsIcon}
               iconBg="#FBEAFF"
               iconColor="#DC72F2"

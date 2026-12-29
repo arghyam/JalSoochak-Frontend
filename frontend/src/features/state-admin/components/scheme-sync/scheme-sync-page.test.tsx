@@ -130,6 +130,7 @@ describe('SchemeSyncPage', () => {
     mockUseSchemeCountsQuery.mockReturnValue({
       data: mockCounts,
       isLoading: false,
+      isError: false,
     })
   })
 
@@ -235,7 +236,7 @@ describe('SchemeSyncPage', () => {
   })
 
   it('shows a placeholder on every card while counts load', async () => {
-    mockUseSchemeCountsQuery.mockReturnValue({ data: undefined, isLoading: true })
+    mockUseSchemeCountsQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false })
 
     renderWithProviders(<SchemeSyncPage />)
 
@@ -245,6 +246,27 @@ describe('SchemeSyncPage', () => {
     expect(screen.getByLabelText('Operative Schemes: —')).toBeInTheDocument()
     expect(screen.getByLabelText('Partially Operative Schemes: —')).toBeInTheDocument()
     expect(screen.getByLabelText('Non-Operative Schemes: —')).toBeInTheDocument()
+  })
+
+  it('shows N/A on every card when counts fail', () => {
+    mockUseSchemeCountsQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+
+    renderWithProviders(<SchemeSyncPage />)
+
+    expect(screen.getByLabelText('Total Schemes: N/A')).toBeInTheDocument()
+    expect(screen.getByLabelText('Operative Schemes: N/A')).toBeInTheDocument()
+    expect(screen.getByLabelText('Partially Operative Schemes: N/A')).toBeInTheDocument()
+    expect(screen.getByLabelText('Non-Operative Schemes: N/A')).toBeInTheDocument()
+  })
+
+  it('keeps the loaded counts when a background refresh fails', () => {
+    mockUseSchemeCountsQuery.mockReturnValue({ data: mockCounts, isLoading: false, isError: true })
+
+    renderWithProviders(<SchemeSyncPage />)
+
+    expect(screen.getByLabelText('Total Schemes: 100')).toBeInTheDocument()
+    expect(screen.getByLabelText('Operative Schemes: 65')).toBeInTheDocument()
+    expect(screen.queryByText('N/A')).not.toBeInTheDocument()
   })
 
   it('offers Partially Operative as an operating status filter option', async () => {

@@ -108,7 +108,7 @@ export function SchemeSyncPage() {
   )
 
   const { data, isLoading, isError, refetch } = useSchemeListQuery(schemeParams)
-  const { data: counts, isLoading: countsLoading } = useSchemeCountsQuery(tenantCode)
+  const { data: counts, isError: isCountsError } = useSchemeCountsQuery(tenantCode)
   const toast = useToast()
   const { mutate: scheduleSchemeReport } = useDownloadSchemesReportMutation()
   const { mutate: updateSchemeStatus, isPending: isStatusUpdating } =
@@ -131,7 +131,10 @@ export function SchemeSyncPage() {
   const workStatusOptions = useMemo(() => getSchemeStatusOptions(t, 'workStatus'), [t])
   const operatingStatusOptions = useMemo(() => getSchemeStatusOptions(t, 'operatingStatus'), [t])
 
-  const operatingCount = (code: number) => getSchemeStatusCount(counts?.operatingStatusCounts, code)
+  // Never 0 without data: it would read as a real count.
+  const countsPlaceholder = isCountsError ? t('common:na') : '—'
+  const operatingCount = (code: number) =>
+    counts ? getSchemeStatusCount(counts.operatingStatusCounts, code) : countsPlaceholder
   // Schemes with no recorded operating status are counted in the total but have no card of their
   // own, so the total gets a tooltip explaining the shortfall instead of an invented bucket.
   const unknownOperatingCount = getSchemeStatusCount(counts?.operatingStatusCounts, null)
@@ -430,7 +433,7 @@ export function SchemeSyncPage() {
           >
             <StatCard
               title={t('schemeSync.stats.totalSchemes')}
-              value={countsLoading ? '—' : (counts?.totalSchemes ?? 0)}
+              value={counts?.totalSchemes ?? countsPlaceholder}
               icon={BsDroplet}
               iconBg="#EBF4FA"
               iconColor="#3291D1"
@@ -444,7 +447,7 @@ export function SchemeSyncPage() {
             />
             <StatCard
               title={t('schemeSync.stats.operativeSchemes')}
-              value={countsLoading ? '—' : operatingCount(OPERATING_STATUS_CODES.OPERATIVE)}
+              value={operatingCount(OPERATING_STATUS_CODES.OPERATIVE)}
               icon={BsCheck2Circle}
               iconBg="#E6F9F0"
               iconColor="#27AE60"
@@ -452,9 +455,7 @@ export function SchemeSyncPage() {
             />
             <StatCard
               title={t('schemeSync.stats.partiallyOperativeSchemes')}
-              value={
-                countsLoading ? '—' : operatingCount(OPERATING_STATUS_CODES.PARTIALLY_OPERATIVE)
-              }
+              value={operatingCount(OPERATING_STATUS_CODES.PARTIALLY_OPERATIVE)}
               icon={IoAlertCircleOutline}
               iconBg="#FFFAEB"
               iconColor="#DC6803"
@@ -462,7 +463,7 @@ export function SchemeSyncPage() {
             />
             <StatCard
               title={t('schemeSync.stats.nonOperativeSchemes')}
-              value={countsLoading ? '—' : operatingCount(OPERATING_STATUS_CODES.NON_OPERATIVE)}
+              value={operatingCount(OPERATING_STATUS_CODES.NON_OPERATIVE)}
               icon={IoCloseCircleOutline}
               iconBg="#FEF3F2"
               iconColor="#D94B3E"
