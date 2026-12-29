@@ -1,10 +1,13 @@
 export const stateAdminQueryKeys = {
   all: ['state-admin'] as const,
-  languageConfiguration: () => [...stateAdminQueryKeys.all, 'language-configuration'] as const,
-  integrationConfiguration: () =>
-    [...stateAdminQueryKeys.all, 'integration-configuration'] as const,
-  waterNormsConfiguration: () => [...stateAdminQueryKeys.all, 'water-norms-configuration'] as const,
-  messageTemplates: () => [...stateAdminQueryKeys.all, 'message-templates'] as const,
+  languageConfiguration: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'language-configuration', tenantId] as const,
+  integrationConfiguration: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'integration-configuration', tenantId] as const,
+  waterNormsConfiguration: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'water-norms-configuration', tenantId] as const,
+  messageTemplates: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'message-templates', tenantId] as const,
   staffList: (params: {
     roles: string[]
     status?: string
@@ -23,20 +26,27 @@ export const stateAdminQueryKeys = {
       params.limit,
       params.tenantCode,
     ] as const,
-  configuration: () => [...stateAdminQueryKeys.all, 'configuration'] as const,
-  stateUtAdmins: (page: number, size: number, name: string, status: string) =>
-    [...stateAdminQueryKeys.all, 'state-ut-admins', page, size, name, status] as const,
+  configuration: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'configuration', tenantId] as const,
+  stateUtAdmins: (tenantCode: string, page: number, size: number, name: string, status: string) =>
+    [...stateAdminQueryKeys.all, 'state-ut-admins', tenantCode, page, size, name, status] as const,
   stateUtAdminById: (id: string) => [...stateAdminQueryKeys.all, 'state-ut-admins', id] as const,
-  escalationRules: () => [...stateAdminQueryKeys.all, 'escalation-rules'] as const,
-  lgdHierarchy: () => [...stateAdminQueryKeys.all, 'lgd-hierarchy'] as const,
-  departmentHierarchy: () => [...stateAdminQueryKeys.all, 'department-hierarchy'] as const,
-  lgdEditConstraints: () => [...stateAdminQueryKeys.all, 'lgd-edit-constraints'] as const,
-  departmentEditConstraints: () =>
-    [...stateAdminQueryKeys.all, 'department-edit-constraints'] as const,
-  configStatus: () => [...stateAdminQueryKeys.all, 'config-status'] as const,
-  logo: () => [...stateAdminQueryKeys.all, 'logo'] as const,
+  escalationRules: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'escalation-rules', tenantId] as const,
+  lgdHierarchy: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'lgd-hierarchy', tenantId] as const,
+  departmentHierarchy: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'department-hierarchy', tenantId] as const,
+  lgdEditConstraints: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'lgd-edit-constraints', tenantId] as const,
+  departmentEditConstraints: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'department-edit-constraints', tenantId] as const,
+  configStatus: (tenantId: string) =>
+    [...stateAdminQueryKeys.all, 'config-status', tenantId] as const,
+  logo: (tenantId: string) => [...stateAdminQueryKeys.all, 'logo', tenantId] as const,
   systemChannels: () => [...stateAdminQueryKeys.all, 'system-channels'] as const,
-  staffCounts: () => [...stateAdminQueryKeys.all, 'staff-counts'] as const,
+  staffCounts: (tenantCode: string) =>
+    [...stateAdminQueryKeys.all, 'staff-counts', tenantCode] as const,
   schemeCounts: (tenantCode: string) =>
     [...stateAdminQueryKeys.all, 'scheme-counts', tenantCode] as const,
   schemeList: (params: {

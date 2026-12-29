@@ -2,7 +2,6 @@ import { describe, expect, it, jest, beforeEach } from '@jest/globals'
 import { AxiosError } from 'axios'
 import { stateAdminApi, type SaveConfigurationPayload } from './state-admin-api'
 import { apiClient } from '@/shared/lib/axios'
-import { useAuthStore } from '@/app/store/auth-store'
 import {
   DEFAULT_DATE_FORMAT_CONFIG,
   DEFAULT_METER_CHANGE_REASONS,
@@ -12,12 +11,8 @@ import {
 jest.mock('@/shared/lib/axios', () => ({
   apiClient: { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn() },
 }))
-jest.mock('@/app/store/auth-store', () => ({
-  useAuthStore: { getState: jest.fn() },
-}))
 
 const mockedApiClient = apiClient as jest.Mocked<typeof apiClient>
-const mockedGetState = useAuthStore.getState as jest.Mock
 
 const tenantEnvelope = (configs: Record<string, unknown> = {}) =>
   ({ data: { data: { configs } } }) as never
@@ -40,25 +35,104 @@ const minimalSaveConfigurationPayload: SaveConfigurationPayload = {
 describe('stateAdminApi', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockedGetState.mockReturnValue({ user: { tenantId: '1', tenantCode: 'TN' } })
   })
 
-  describe('getTenantId / getStaffCounts auth', () => {
-    it('throws when tenantId missing for tenant-scoped config GET', async () => {
-      mockedGetState.mockReturnValue({ user: { tenantCode: 'TN' } })
-      await expect(stateAdminApi.getLanguageConfiguration()).rejects.toThrow(/tenantId unavailable/)
+  describe('missing tenant', () => {
+    const file = new File(['a'], 'logo.png')
+    const welcomePayload = {
+      roles: ['PUMP_OPERATOR'],
+      type: 'EMAIL',
+      onboardedAfter: '2026-01-01',
+      onboardedBefore: '2026-02-01',
+    }
+
+    const tenantIdCalls: [string, () => Promise<unknown>][] = [
+      ['getLanguageConfiguration', () => stateAdminApi.getLanguageConfiguration('')],
+      [
+        'saveLanguageConfiguration',
+        () =>
+          stateAdminApi.saveLanguageConfiguration('', {
+            primaryLanguage: 'en',
+            isConfigured: true,
+          }),
+      ],
+      ['getIntegrationConfiguration', () => stateAdminApi.getIntegrationConfiguration('')],
+      [
+        'saveIntegrationConfiguration',
+        () =>
+          stateAdminApi.saveIntegrationConfiguration('', {
+            apiUrl: 'https://x',
+            organizationId: 'o',
+            isConfigured: true,
+          }),
+      ],
+      ['getWaterNormsConfiguration', () => stateAdminApi.getWaterNormsConfiguration('')],
+      [
+        'saveWaterNormsConfiguration',
+        () =>
+          stateAdminApi.saveWaterNormsConfiguration('', {
+            stateQuantity: null,
+            districtOverrides: [],
+            oversupplyThreshold: null,
+            undersupplyThreshold: null,
+            isConfigured: false,
+          }),
+      ],
+      ['getMessageTemplates', () => stateAdminApi.getMessageTemplates('')],
+      ['getConfiguration', () => stateAdminApi.getConfiguration('')],
+      [
+        'saveConfiguration',
+        () => stateAdminApi.saveConfiguration('', minimalSaveConfigurationPayload),
+      ],
+      ['getLogo', () => stateAdminApi.getLogo('')],
+      ['updateLogo', () => stateAdminApi.updateLogo('', file)],
+      ['getEscalationRules', () => stateAdminApi.getEscalationRules('')],
+      [
+        'saveEscalationRules',
+        () =>
+          stateAdminApi.saveEscalationRules('', { schedule: { hour: 9, minute: 0 }, levels: [] }),
+      ],
+      ['getLgdHierarchy', () => stateAdminApi.getLgdHierarchy('')],
+      ['getDepartmentHierarchy', () => stateAdminApi.getDepartmentHierarchy('')],
+      ['getLgdEditConstraints', () => stateAdminApi.getLgdEditConstraints('')],
+      ['getDepartmentEditConstraints', () => stateAdminApi.getDepartmentEditConstraints('')],
+      ['saveLgdHierarchy', () => stateAdminApi.saveLgdHierarchy('', [])],
+      ['saveDepartmentHierarchy', () => stateAdminApi.saveDepartmentHierarchy('', [])],
+      ['getConfigStatus', () => stateAdminApi.getConfigStatus('')],
+    ]
+
+    const tenantCodeCalls: [string, () => Promise<unknown>][] = [
+      ['getStaffCounts', () => stateAdminApi.getStaffCounts('')],
+      ['downloadSchemesReport', () => stateAdminApi.downloadSchemesReport('')],
+      ['downloadSchemeMappingsReport', () => stateAdminApi.downloadSchemeMappingsReport('')],
+      [
+        'generateStaffReport',
+        () => stateAdminApi.generateStaffReport('', { roles: ['PUMP_OPERATOR'] }),
+      ],
+      ['broadcastWelcomeMessage', () => stateAdminApi.broadcastWelcomeMessage('', welcomePayload)],
+    ]
+
+    const expectNoRequest = () => {
+      expect(mockedApiClient.get).not.toHaveBeenCalled()
+      expect(mockedApiClient.put).not.toHaveBeenCalled()
+      expect(mockedApiClient.post).not.toHaveBeenCalled()
+    }
+
+    it.each(tenantIdCalls)('%s rejects without sending a request', async (_name, call) => {
+      await expect(call()).rejects.toThrow('tenantId unavailable')
+      expectNoRequest()
     })
 
-    it('throws when tenantCode missing for getStaffCounts', async () => {
-      mockedGetState.mockReturnValue({ user: { tenantId: '1' } })
-      await expect(stateAdminApi.getStaffCounts()).rejects.toThrow(/tenantCode unavailable/)
+    it.each(tenantCodeCalls)('%s rejects without sending a request', async (_name, call) => {
+      await expect(call()).rejects.toThrow('tenantCode unavailable')
+      expectNoRequest()
     })
   })
 
   describe('tenant config HTTP', () => {
     it('getLanguageConfiguration maps envelope configs', async () => {
       mockedApiClient.get.mockResolvedValueOnce(tenantEnvelope({}))
-      const res = await stateAdminApi.getLanguageConfiguration()
+      const res = await stateAdminApi.getLanguageConfiguration('1')
       expect(mockedApiClient.get).toHaveBeenCalledWith(
         expect.stringContaining('/api/v1/tenants/1/config?keys=SUPPORTED_LANGUAGES')
       )
@@ -67,7 +141,7 @@ describe('stateAdminApi', () => {
 
     it('saveLanguageConfiguration PUTs mapped payload', async () => {
       mockedApiClient.put.mockResolvedValueOnce(tenantEnvelope({}))
-      await stateAdminApi.saveLanguageConfiguration({
+      await stateAdminApi.saveLanguageConfiguration('1', {
         primaryLanguage: 'en',
         isConfigured: true,
       })
@@ -87,13 +161,13 @@ describe('stateAdminApi', () => {
 
     it('getIntegrationConfiguration and saveIntegrationConfiguration', async () => {
       mockedApiClient.get.mockResolvedValueOnce(tenantEnvelope({}))
-      await stateAdminApi.getIntegrationConfiguration()
+      await stateAdminApi.getIntegrationConfiguration('1')
       expect(mockedApiClient.get).toHaveBeenCalledWith(
         expect.stringContaining('MESSAGE_BROKER_CONNECTION_SETTINGS')
       )
 
       mockedApiClient.put.mockResolvedValueOnce(tenantEnvelope({}))
-      await stateAdminApi.saveIntegrationConfiguration({
+      await stateAdminApi.saveIntegrationConfiguration('1', {
         apiUrl: 'https://x',
         organizationId: 'o',
         isConfigured: true,
@@ -103,9 +177,9 @@ describe('stateAdminApi', () => {
 
     it('getWaterNormsConfiguration and saveWaterNormsConfiguration', async () => {
       mockedApiClient.get.mockResolvedValueOnce(tenantEnvelope({}))
-      await stateAdminApi.getWaterNormsConfiguration()
+      await stateAdminApi.getWaterNormsConfiguration('1')
       mockedApiClient.put.mockResolvedValueOnce(tenantEnvelope({}))
-      await stateAdminApi.saveWaterNormsConfiguration({
+      await stateAdminApi.saveWaterNormsConfiguration('1', {
         stateQuantity: null,
         districtOverrides: [],
         oversupplyThreshold: null,
@@ -118,7 +192,7 @@ describe('stateAdminApi', () => {
 
     it('getMessageTemplates returns empty screens when WHATSAPP_MESSAGE_TEMPLATES missing', async () => {
       mockedApiClient.get.mockResolvedValueOnce(tenantEnvelope({}))
-      const res = await stateAdminApi.getMessageTemplates()
+      const res = await stateAdminApi.getMessageTemplates('1')
       expect(res.screens).toEqual({})
       expect(res.supportedLanguages).toEqual([])
     })
@@ -141,7 +215,7 @@ describe('stateAdminApi', () => {
           SUPPORTED_LANGUAGES: { languages: [{ language: 'English', preference: 1 }] },
         })
       )
-      const res = await stateAdminApi.getMessageTemplates()
+      const res = await stateAdminApi.getMessageTemplates('1')
       expect(mockedApiClient.get).toHaveBeenCalledWith(
         '/api/v1/tenants/1/config?keys=WHATSAPP_MESSAGE_TEMPLATES,SUPPORTED_LANGUAGES'
       )
@@ -151,11 +225,11 @@ describe('stateAdminApi', () => {
 
     it('getConfiguration and saveConfiguration', async () => {
       mockedApiClient.get.mockResolvedValueOnce(tenantEnvelope({}))
-      const got = await stateAdminApi.getConfiguration()
+      const got = await stateAdminApi.getConfiguration('1')
       expect(got.id).toBe('1')
 
       mockedApiClient.put.mockResolvedValueOnce(tenantEnvelope({}))
-      const saved = await stateAdminApi.saveConfiguration(minimalSaveConfigurationPayload)
+      const saved = await stateAdminApi.saveConfiguration('1', minimalSaveConfigurationPayload)
       expect(saved.id).toBe('1')
       expect(mockedApiClient.put).toHaveBeenCalledWith(
         '/api/v1/tenants/1/config',
@@ -176,7 +250,7 @@ describe('stateAdminApi', () => {
 
     it('getEscalationRules and saveEscalationRules', async () => {
       mockedApiClient.get.mockResolvedValueOnce(tenantEnvelope({}))
-      const rules = await stateAdminApi.getEscalationRules()
+      const rules = await stateAdminApi.getEscalationRules('1')
       expect(rules.levels).toEqual([])
 
       mockedApiClient.put.mockResolvedValueOnce(tenantEnvelope({}))
@@ -184,7 +258,7 @@ describe('stateAdminApi', () => {
         schedule: { hour: 9, minute: 0 },
         levels: [{ days: 1, userType: 'SECTION_OFFICER' as const }],
       }
-      await stateAdminApi.saveEscalationRules(payload)
+      await stateAdminApi.saveEscalationRules('1', payload)
       expect(mockedApiClient.put).toHaveBeenCalled()
     })
   })
@@ -193,27 +267,27 @@ describe('stateAdminApi', () => {
     it('returns blob on success', async () => {
       const blob = new Blob(['x'])
       mockedApiClient.get.mockResolvedValueOnce({ data: blob } as never)
-      await expect(stateAdminApi.getLogo()).resolves.toBe(blob)
+      await expect(stateAdminApi.getLogo('1')).resolves.toBe(blob)
     })
 
     it('returns null on 404', async () => {
       const err = new AxiosError('Not found')
       err.response = { status: 404 } as never
       mockedApiClient.get.mockRejectedValueOnce(err)
-      await expect(stateAdminApi.getLogo()).resolves.toBeNull()
+      await expect(stateAdminApi.getLogo('1')).resolves.toBeNull()
     })
 
     it('rethrows non-404 logo errors', async () => {
       const err = new AxiosError('Server error')
       err.response = { status: 500 } as never
       mockedApiClient.get.mockRejectedValueOnce(err)
-      await expect(stateAdminApi.getLogo()).rejects.toBe(err)
+      await expect(stateAdminApi.getLogo('1')).rejects.toBe(err)
     })
 
     it('updateLogo sends multipart', async () => {
       const file = new File(['a'], 'logo.png')
       mockedApiClient.put.mockResolvedValueOnce({} as never)
-      await stateAdminApi.updateLogo(file)
+      await stateAdminApi.updateLogo('1', file)
       expect(mockedApiClient.put).toHaveBeenCalledWith(
         '/api/v1/tenants/1/logo',
         expect.any(FormData),
@@ -238,7 +312,7 @@ describe('stateAdminApi', () => {
           ],
         },
       } as never)
-      const res = await stateAdminApi.getStaffCounts()
+      const res = await stateAdminApi.getStaffCounts('TN')
       expect(res).toEqual({
         totalStaff: 6,
         pumpOperators: 2,
@@ -332,7 +406,7 @@ describe('stateAdminApi', () => {
         cached: false,
       }
       mockedApiClient.post.mockResolvedValueOnce({ data: { data: reportData } } as never)
-      const result = await stateAdminApi.generateStaffReport({
+      const result = await stateAdminApi.generateStaffReport('TN', {
         roles: ['PUMP_OPERATOR'],
         status: 'ACTIVE',
       })
@@ -355,20 +429,13 @@ describe('stateAdminApi', () => {
         cached: true,
       }
       mockedApiClient.post.mockResolvedValueOnce({ data: { data: reportData } } as never)
-      await stateAdminApi.generateStaffReport({
+      await stateAdminApi.generateStaffReport('TN', {
         roles: ['PUMP_OPERATOR', 'SECTION_OFFICER', 'SUB_DIVISIONAL_OFFICER'],
       })
       expect(mockedApiClient.post).toHaveBeenCalledWith(
         '/api/v1/tenant/user/staff/reports',
         { roles: ['PUMP_OPERATOR', 'SECTION_OFFICER', 'SUB_DIVISIONAL_OFFICER'] },
         { params: { tenantCode: 'TN' } }
-      )
-    })
-
-    it('generateStaffReport throws when tenantCode is missing', async () => {
-      mockedGetState.mockReturnValueOnce({ user: { tenantId: '1', tenantCode: undefined } })
-      await expect(stateAdminApi.generateStaffReport({ roles: ['PUMP_OPERATOR'] })).rejects.toThrow(
-        'tenantCode unavailable'
       )
     })
   })
@@ -535,34 +602,22 @@ describe('stateAdminApi', () => {
       mockedApiClient.get.mockResolvedValueOnce({
         data: { link: 'https://storage.example.com/schemes.csv' },
       } as never)
-      const result = await stateAdminApi.downloadSchemesReport()
+      const result = await stateAdminApi.downloadSchemesReport('TN')
       expect(mockedApiClient.get).toHaveBeenCalledWith('/api/v1/scheme/schemes/download', {
         headers: { 'X-Tenant-Code': 'TN' },
       })
       expect(result).toBe('https://storage.example.com/schemes.csv')
     })
 
-    it('downloadSchemesReport throws when tenantCode is missing', async () => {
-      mockedGetState.mockReturnValueOnce({ user: { tenantId: '1', tenantCode: undefined } })
-      await expect(stateAdminApi.downloadSchemesReport()).rejects.toThrow('tenantCode unavailable')
-    })
-
     it('downloadSchemeMappingsReport GETs correct URL with X-Tenant-Code header and returns link', async () => {
       mockedApiClient.get.mockResolvedValueOnce({
         data: { link: 'https://storage.example.com/mappings.csv' },
       } as never)
-      const result = await stateAdminApi.downloadSchemeMappingsReport()
+      const result = await stateAdminApi.downloadSchemeMappingsReport('TN')
       expect(mockedApiClient.get).toHaveBeenCalledWith('/api/v1/scheme/schemes/mappings/download', {
         headers: { 'X-Tenant-Code': 'TN' },
       })
       expect(result).toBe('https://storage.example.com/mappings.csv')
-    })
-
-    it('downloadSchemeMappingsReport throws when tenantCode is missing', async () => {
-      mockedGetState.mockReturnValueOnce({ user: { tenantId: '1', tenantCode: undefined } })
-      await expect(stateAdminApi.downloadSchemeMappingsReport()).rejects.toThrow(
-        'tenantCode unavailable'
-      )
     })
   })
 
@@ -683,7 +738,7 @@ describe('stateAdminApi', () => {
           },
         },
       } as never)
-      const res = await stateAdminApi.getLgdHierarchy()
+      const res = await stateAdminApi.getLgdHierarchy('1')
       expect(mockedApiClient.get).toHaveBeenCalledWith('/api/v1/tenants/1/location-hierarchy/LGD')
       expect(res.hierarchyType).toBe('LGD')
       expect(res.levels[0]).toEqual({ level: 1, name: 'State' })
@@ -697,7 +752,7 @@ describe('stateAdminApi', () => {
           },
         },
       } as never)
-      const res = await stateAdminApi.getDepartmentHierarchy()
+      const res = await stateAdminApi.getDepartmentHierarchy('1')
       expect(res.hierarchyType).toBe('DEPARTMENT')
       expect(res.levels[0]?.name).toBe('Dept')
     })
@@ -709,14 +764,16 @@ describe('stateAdminApi', () => {
         seededRecordCount: 0,
       }
       mockedApiClient.get.mockResolvedValueOnce({ data: { data: lgdConstraints } } as never)
-      await expect(stateAdminApi.getLgdEditConstraints()).resolves.toEqual(lgdConstraints)
+      await expect(stateAdminApi.getLgdEditConstraints('1')).resolves.toEqual(lgdConstraints)
       const deptConstraints = {
         hierarchyType: 'DEPARTMENT' as const,
         structuralChangesAllowed: false,
         seededRecordCount: 5,
       }
       mockedApiClient.get.mockResolvedValueOnce({ data: { data: deptConstraints } } as never)
-      await expect(stateAdminApi.getDepartmentEditConstraints()).resolves.toEqual(deptConstraints)
+      await expect(stateAdminApi.getDepartmentEditConstraints('1')).resolves.toEqual(
+        deptConstraints
+      )
     })
 
     it('saveLgdHierarchy and saveDepartmentHierarchy', async () => {
@@ -728,7 +785,7 @@ describe('stateAdminApi', () => {
           },
         },
       } as never)
-      const lgd = await stateAdminApi.saveLgdHierarchy(levels)
+      const lgd = await stateAdminApi.saveLgdHierarchy('1', levels)
       expect(lgd.hierarchyType).toBe('LGD')
       expect(mockedApiClient.put).toHaveBeenNthCalledWith(
         1,
@@ -745,7 +802,7 @@ describe('stateAdminApi', () => {
           },
         },
       } as never)
-      const dept = await stateAdminApi.saveDepartmentHierarchy(levels)
+      const dept = await stateAdminApi.saveDepartmentHierarchy('1', levels)
       expect(dept.hierarchyType).toBe('DEPARTMENT')
       expect(mockedApiClient.put).toHaveBeenNthCalledWith(
         2,
@@ -760,7 +817,7 @@ describe('stateAdminApi', () => {
   describe('broadcast and config status', () => {
     it('broadcastWelcomeMessage posts with tenant query', async () => {
       mockedApiClient.post.mockResolvedValueOnce({} as never)
-      await stateAdminApi.broadcastWelcomeMessage({
+      await stateAdminApi.broadcastWelcomeMessage('TN', {
         roles: ['PUMP_OPERATOR'],
         type: 'EMAIL',
         onboardedAfter: '2026-01-01',
@@ -778,18 +835,6 @@ describe('stateAdminApi', () => {
       )
     })
 
-    it('throws when broadcast welcome is called without tenant code', async () => {
-      mockedGetState.mockReturnValue({ user: { tenantId: '1', tenantCode: '' } })
-      await expect(
-        stateAdminApi.broadcastWelcomeMessage({
-          roles: ['PUMP_OPERATOR'],
-          type: 'EMAIL',
-          onboardedAfter: '2026-01-01',
-          onboardedBefore: '2026-02-01',
-        })
-      ).rejects.toThrow(/tenantCode unavailable/)
-    })
-
     it('getConfigStatus filters unknown keys and invalid statuses', async () => {
       mockedApiClient.get.mockResolvedValueOnce({
         data: {
@@ -803,7 +848,7 @@ describe('stateAdminApi', () => {
           },
         },
       } as never)
-      const res = await stateAdminApi.getConfigStatus()
+      const res = await stateAdminApi.getConfigStatus('1')
       expect(res.SUPPORTED_LANGUAGES).toEqual({ status: 'PENDING', mandatory: false })
       expect(res.TENANT_LOGO).toEqual({ status: 'CONFIGURED', mandatory: false })
       expect('NOT_A_REAL_KEY' in res).toBe(false)
@@ -818,7 +863,7 @@ describe('stateAdminApi', () => {
           },
         },
       } as never)
-      const res = await stateAdminApi.getConfigStatus()
+      const res = await stateAdminApi.getConfigStatus('1')
       expect(res.WHATSAPP_MESSAGE_TEMPLATES).toEqual({ status: 'CONFIGURED', mandatory: true })
     })
   })

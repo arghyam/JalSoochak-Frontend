@@ -1,5 +1,4 @@
 import { isAxiosError } from 'axios'
-import { useAuthStore } from '@/app/store/auth-store'
 import { apiClient } from '@/shared/lib/axios'
 import { sortSchemeStatusCounts } from '@/shared/constants/scheme-status'
 import type { ConfigurationData } from '../../types/configuration'
@@ -68,14 +67,18 @@ export interface BroadcastWelcomePayload {
   onboardedBefore: string
 }
 
-/** Reads tenantId from the auth store. Throws if the user is not authenticated. */
-const getTenantId = (): string => {
-  const id = useAuthStore.getState().user?.tenantId
-  if (!id) throw new Error('tenantId unavailable — user not authenticated')
-  return id
+/** Every tenant URL is built here, so a missing tenant fails instead of reaching the server. */
+const tenantUrl = (tenantId: string): string => {
+  if (!tenantId) throw new Error('tenantId unavailable — user not authenticated')
+  return `/api/v1/tenants/${tenantId}`
 }
 
-const TENANT_CONFIG_BASE = (tenantId: string) => `/api/v1/tenants/${tenantId}/config`
+const tenantConfigUrl = (tenantId: string): string => `${tenantUrl(tenantId)}/config`
+
+const requireTenantCode = (tenantCode: string): string => {
+  if (!tenantCode) throw new Error('tenantCode unavailable — user not authenticated')
+  return tenantCode
+}
 
 /** Minimal user shape from GET /api/v1/users — local to this file */
 interface ApiUser {
@@ -180,20 +183,21 @@ const WATER_NORMS_KEYS = ['WATER_NORM', 'TENANT_WATER_QUANTITY_SUPPLY_THRESHOLD'
 type ApiEnvelope<T> = { data: T }
 
 const httpProvider = {
-  getLanguageConfiguration: async () => {
-    const tenantId = getTenantId()
+  getLanguageConfiguration: async (tenantId: string) => {
     const response = await apiClient.get<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      `${TENANT_CONFIG_BASE(tenantId)}?keys=SUPPORTED_LANGUAGES`
+      `${tenantConfigUrl(tenantId)}?keys=SUPPORTED_LANGUAGES`
     )
     return {
       id: tenantId,
       ...mapApiConfigToLanguageConfiguration(response.data.data.configs),
     } as LanguageConfiguration
   },
-  saveLanguageConfiguration: async (payload: SaveLanguageConfigurationPayload) => {
-    const tenantId = getTenantId()
+  saveLanguageConfiguration: async (
+    tenantId: string,
+    payload: SaveLanguageConfigurationPayload
+  ) => {
     const response = await apiClient.put<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      TENANT_CONFIG_BASE(tenantId),
+      tenantConfigUrl(tenantId),
       { configs: mapLanguageConfigToApiConfig(payload) }
     )
     return {
@@ -201,20 +205,21 @@ const httpProvider = {
       ...mapApiConfigToLanguageConfiguration(response.data.data.configs),
     } as LanguageConfiguration
   },
-  getIntegrationConfiguration: async () => {
-    const tenantId = getTenantId()
+  getIntegrationConfiguration: async (tenantId: string) => {
     const response = await apiClient.get<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      `${TENANT_CONFIG_BASE(tenantId)}?keys=MESSAGE_BROKER_CONNECTION_SETTINGS`
+      `${tenantConfigUrl(tenantId)}?keys=MESSAGE_BROKER_CONNECTION_SETTINGS`
     )
     return {
       id: tenantId,
       ...mapApiConfigToIntegrationConfiguration(response.data.data.configs),
     } as IntegrationConfiguration
   },
-  saveIntegrationConfiguration: async (payload: SaveIntegrationConfigurationPayload) => {
-    const tenantId = getTenantId()
+  saveIntegrationConfiguration: async (
+    tenantId: string,
+    payload: SaveIntegrationConfigurationPayload
+  ) => {
     const response = await apiClient.put<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      TENANT_CONFIG_BASE(tenantId),
+      tenantConfigUrl(tenantId),
       { configs: mapIntegrationConfigToApiConfig(payload) }
     )
     return {
@@ -222,20 +227,21 @@ const httpProvider = {
       ...mapApiConfigToIntegrationConfiguration(response.data.data.configs),
     } as IntegrationConfiguration
   },
-  getWaterNormsConfiguration: async () => {
-    const tenantId = getTenantId()
+  getWaterNormsConfiguration: async (tenantId: string) => {
     const response = await apiClient.get<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      `${TENANT_CONFIG_BASE(tenantId)}?keys=${WATER_NORMS_KEYS}`
+      `${tenantConfigUrl(tenantId)}?keys=${WATER_NORMS_KEYS}`
     )
     return {
       id: tenantId,
       ...mapApiConfigToWaterNormsConfiguration(response.data.data.configs),
     } as WaterNormsConfiguration
   },
-  saveWaterNormsConfiguration: async (payload: SaveWaterNormsConfigurationPayload) => {
-    const tenantId = getTenantId()
+  saveWaterNormsConfiguration: async (
+    tenantId: string,
+    payload: SaveWaterNormsConfigurationPayload
+  ) => {
     const response = await apiClient.put<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      TENANT_CONFIG_BASE(tenantId),
+      tenantConfigUrl(tenantId),
       { configs: mapWaterNormsToApiConfig(payload) }
     )
     return {
@@ -243,29 +249,26 @@ const httpProvider = {
       ...mapApiConfigToWaterNormsConfiguration(response.data.data.configs),
     } as WaterNormsConfiguration
   },
-  getMessageTemplates: async () => {
-    const tenantId = getTenantId()
+  getMessageTemplates: async (tenantId: string) => {
     const response = await apiClient.get<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      `${TENANT_CONFIG_BASE(tenantId)}?keys=WHATSAPP_MESSAGE_TEMPLATES,SUPPORTED_LANGUAGES`
+      `${tenantConfigUrl(tenantId)}?keys=WHATSAPP_MESSAGE_TEMPLATES,SUPPORTED_LANGUAGES`
     )
     return mapApiConfigToMessageTemplates(
       response.data.data.configs as Parameters<typeof mapApiConfigToMessageTemplates>[0]
     )
   },
-  getConfiguration: async () => {
-    const tenantId = getTenantId()
+  getConfiguration: async (tenantId: string) => {
     const response = await apiClient.get<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      `${TENANT_CONFIG_BASE(tenantId)}?keys=${CONFIGURATION_KEYS}`
+      `${tenantConfigUrl(tenantId)}?keys=${CONFIGURATION_KEYS}`
     )
     return {
       id: tenantId,
       ...mapApiConfigToConfigurationData(response.data.data.configs),
     } as ConfigurationData
   },
-  saveConfiguration: async (payload: SaveConfigurationPayload) => {
-    const tenantId = getTenantId()
+  saveConfiguration: async (tenantId: string, payload: SaveConfigurationPayload) => {
     const response = await apiClient.put<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      TENANT_CONFIG_BASE(tenantId),
+      tenantConfigUrl(tenantId),
       { configs: mapConfigurationDataToApiConfig(payload) }
     )
     return {
@@ -277,10 +280,9 @@ const httpProvider = {
     const response = await apiClient.get<ApiEnvelope<string[]>>('/api/v1/system/channels')
     return response.data.data
   },
-  getLogo: async () => {
-    const tenantId = getTenantId()
+  getLogo: async (tenantId: string) => {
     try {
-      const response = await apiClient.get(`/api/v1/tenants/${tenantId}/logo`, {
+      const response = await apiClient.get(`${tenantUrl(tenantId)}/logo`, {
         responseType: 'blob',
       })
       return response.data as Blob
@@ -289,25 +291,22 @@ const httpProvider = {
       throw error
     }
   },
-  updateLogo: async (file: File) => {
-    const tenantId = getTenantId()
+  updateLogo: async (tenantId: string, file: File) => {
     const formData = new FormData()
     formData.append('file', file)
-    await apiClient.put(`/api/v1/tenants/${tenantId}/logo`, formData, {
+    await apiClient.put(`${tenantUrl(tenantId)}/logo`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
-  getEscalationRules: async () => {
-    const tenantId = getTenantId()
+  getEscalationRules: async (tenantId: string) => {
     const response = await apiClient.get<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      `${TENANT_CONFIG_BASE(tenantId)}?keys=FIELD_STAFF_ESCALATION_RULES`
+      `${tenantConfigUrl(tenantId)}?keys=FIELD_STAFF_ESCALATION_RULES`
     )
     return mapApiConfigToEscalationRules(response.data.data.configs)
   },
-  saveEscalationRules: async (payload: SaveEscalationRulesPayload) => {
-    const tenantId = getTenantId()
+  saveEscalationRules: async (tenantId: string, payload: SaveEscalationRulesPayload) => {
     const response = await apiClient.put<ApiEnvelope<{ configs: Record<string, unknown> }>>(
-      TENANT_CONFIG_BASE(tenantId),
+      tenantConfigUrl(tenantId),
       { configs: mapEscalationRulesToApiConfig(payload) }
     )
     return mapApiConfigToEscalationRules(response.data.data.configs)
@@ -316,13 +315,11 @@ const httpProvider = {
 
 export const stateAdminApi = {
   // --- Real HTTP: Staff Counts ---
-  getStaffCounts: async (): Promise<StaffCountsData> => {
-    const tenantCode = useAuthStore.getState().user?.tenantCode
-    if (!tenantCode) throw new Error('tenantCode unavailable — user not authenticated')
+  getStaffCounts: async (tenantCode: string): Promise<StaffCountsData> => {
     type RoleCount = { role: string; count: number }
     const response = await apiClient.get<ApiEnvelope<RoleCount[]>>(
       '/api/v1/tenant/user/staff/counts/by-role',
-      { params: { tenantCode } }
+      { params: { tenantCode: requireTenantCode(tenantCode) } }
     )
     const counts = response.data.data
     const get = (role: string) => counts.find((r) => r.role === role)?.count ?? 0
@@ -487,21 +484,17 @@ export const stateAdminApi = {
     })
   },
 
-  downloadSchemesReport: async (): Promise<string> => {
-    const tenantCode = useAuthStore.getState().user?.tenantCode
-    if (!tenantCode) throw new Error('tenantCode unavailable — user not authenticated')
+  downloadSchemesReport: async (tenantCode: string): Promise<string> => {
     const response = await apiClient.get<{ link: string }>('/api/v1/scheme/schemes/download', {
-      headers: { 'X-Tenant-Code': tenantCode },
+      headers: { 'X-Tenant-Code': requireTenantCode(tenantCode) },
     })
     return response.data.link
   },
 
-  downloadSchemeMappingsReport: async (): Promise<string> => {
-    const tenantCode = useAuthStore.getState().user?.tenantCode
-    if (!tenantCode) throw new Error('tenantCode unavailable — user not authenticated')
+  downloadSchemeMappingsReport: async (tenantCode: string): Promise<string> => {
     const response = await apiClient.get<{ link: string }>(
       '/api/v1/scheme/schemes/mappings/download',
-      { headers: { 'X-Tenant-Code': tenantCode } }
+      { headers: { 'X-Tenant-Code': requireTenantCode(tenantCode) } }
     )
     return response.data.link
   },
@@ -566,30 +559,32 @@ export const stateAdminApi = {
   },
 
   // --- Real HTTP ---
-  getLanguageConfiguration: () => httpProvider.getLanguageConfiguration(),
-  saveLanguageConfiguration: (payload: SaveLanguageConfigurationPayload) =>
-    httpProvider.saveLanguageConfiguration(payload),
-  getIntegrationConfiguration: () => httpProvider.getIntegrationConfiguration(),
-  saveIntegrationConfiguration: (payload: SaveIntegrationConfigurationPayload) =>
-    httpProvider.saveIntegrationConfiguration(payload),
-  getWaterNormsConfiguration: () => httpProvider.getWaterNormsConfiguration(),
-  saveWaterNormsConfiguration: (payload: SaveWaterNormsConfigurationPayload) =>
-    httpProvider.saveWaterNormsConfiguration(payload),
-  getMessageTemplates: () => httpProvider.getMessageTemplates(),
-  getConfiguration: () => httpProvider.getConfiguration(),
-  saveConfiguration: (payload: SaveConfigurationPayload) => httpProvider.saveConfiguration(payload),
+  getLanguageConfiguration: (tenantId: string) => httpProvider.getLanguageConfiguration(tenantId),
+  saveLanguageConfiguration: (tenantId: string, payload: SaveLanguageConfigurationPayload) =>
+    httpProvider.saveLanguageConfiguration(tenantId, payload),
+  getIntegrationConfiguration: (tenantId: string) =>
+    httpProvider.getIntegrationConfiguration(tenantId),
+  saveIntegrationConfiguration: (tenantId: string, payload: SaveIntegrationConfigurationPayload) =>
+    httpProvider.saveIntegrationConfiguration(tenantId, payload),
+  getWaterNormsConfiguration: (tenantId: string) =>
+    httpProvider.getWaterNormsConfiguration(tenantId),
+  saveWaterNormsConfiguration: (tenantId: string, payload: SaveWaterNormsConfigurationPayload) =>
+    httpProvider.saveWaterNormsConfiguration(tenantId, payload),
+  getMessageTemplates: (tenantId: string) => httpProvider.getMessageTemplates(tenantId),
+  getConfiguration: (tenantId: string) => httpProvider.getConfiguration(tenantId),
+  saveConfiguration: (tenantId: string, payload: SaveConfigurationPayload) =>
+    httpProvider.saveConfiguration(tenantId, payload),
   getSystemChannels: () => httpProvider.getSystemChannels(),
-  getLogo: () => httpProvider.getLogo(),
-  updateLogo: (file: File) => httpProvider.updateLogo(file),
-  getEscalationRules: () => httpProvider.getEscalationRules(),
-  saveEscalationRules: (payload: SaveEscalationRulesPayload) =>
-    httpProvider.saveEscalationRules(payload),
+  getLogo: (tenantId: string) => httpProvider.getLogo(tenantId),
+  updateLogo: (tenantId: string, file: File) => httpProvider.updateLogo(tenantId, file),
+  getEscalationRules: (tenantId: string) => httpProvider.getEscalationRules(tenantId),
+  saveEscalationRules: (tenantId: string, payload: SaveEscalationRulesPayload) =>
+    httpProvider.saveEscalationRules(tenantId, payload),
 
   // --- Real HTTP: Hierarchy ---
-  getLgdHierarchy: async (): Promise<HierarchyData> => {
-    const tenantId = getTenantId()
+  getLgdHierarchy: async (tenantId: string): Promise<HierarchyData> => {
     const response = await apiClient.get<ApiEnvelope<ApiHierarchyResponse>>(
-      `/api/v1/tenants/${tenantId}/location-hierarchy/LGD`
+      `${tenantUrl(tenantId)}/location-hierarchy/LGD`
     )
     return {
       hierarchyType: 'LGD',
@@ -597,10 +592,9 @@ export const stateAdminApi = {
     }
   },
 
-  getDepartmentHierarchy: async (): Promise<HierarchyData> => {
-    const tenantId = getTenantId()
+  getDepartmentHierarchy: async (tenantId: string): Promise<HierarchyData> => {
     const response = await apiClient.get<ApiEnvelope<ApiHierarchyResponse>>(
-      `/api/v1/tenants/${tenantId}/location-hierarchy/DEPARTMENT`
+      `${tenantUrl(tenantId)}/location-hierarchy/DEPARTMENT`
     )
     return {
       hierarchyType: 'DEPARTMENT',
@@ -608,26 +602,23 @@ export const stateAdminApi = {
     }
   },
 
-  getLgdEditConstraints: async (): Promise<HierarchyEditConstraints> => {
-    const tenantId = getTenantId()
+  getLgdEditConstraints: async (tenantId: string): Promise<HierarchyEditConstraints> => {
     const response = await apiClient.get<ApiEnvelope<HierarchyEditConstraints>>(
-      `/api/v1/tenants/${tenantId}/location-hierarchy/LGD/edit-constraints`
+      `${tenantUrl(tenantId)}/location-hierarchy/LGD/edit-constraints`
     )
     return response.data.data
   },
 
-  getDepartmentEditConstraints: async (): Promise<HierarchyEditConstraints> => {
-    const tenantId = getTenantId()
+  getDepartmentEditConstraints: async (tenantId: string): Promise<HierarchyEditConstraints> => {
     const response = await apiClient.get<ApiEnvelope<HierarchyEditConstraints>>(
-      `/api/v1/tenants/${tenantId}/location-hierarchy/DEPARTMENT/edit-constraints`
+      `${tenantUrl(tenantId)}/location-hierarchy/DEPARTMENT/edit-constraints`
     )
     return response.data.data
   },
 
-  saveLgdHierarchy: async (levels: HierarchyLevel[]): Promise<HierarchyData> => {
-    const tenantId = getTenantId()
+  saveLgdHierarchy: async (tenantId: string, levels: HierarchyLevel[]): Promise<HierarchyData> => {
     const response = await apiClient.put<ApiEnvelope<ApiHierarchyResponse>>(
-      `/api/v1/tenants/${tenantId}/location-hierarchy/LGD`,
+      `${tenantUrl(tenantId)}/location-hierarchy/LGD`,
       mapLevelsToApiPayload(levels)
     )
     return {
@@ -636,10 +627,12 @@ export const stateAdminApi = {
     }
   },
 
-  saveDepartmentHierarchy: async (levels: HierarchyLevel[]): Promise<HierarchyData> => {
-    const tenantId = getTenantId()
+  saveDepartmentHierarchy: async (
+    tenantId: string,
+    levels: HierarchyLevel[]
+  ): Promise<HierarchyData> => {
     const response = await apiClient.put<ApiEnvelope<ApiHierarchyResponse>>(
-      `/api/v1/tenants/${tenantId}/location-hierarchy/DEPARTMENT`,
+      `${tenantUrl(tenantId)}/location-hierarchy/DEPARTMENT`,
       mapLevelsToApiPayload(levels)
     )
     return {
@@ -649,22 +642,26 @@ export const stateAdminApi = {
   },
 
   // --- Real HTTP: Staff Report ---
-  generateStaffReport: async (payload: StaffReportPayload): Promise<StaffReportData> => {
-    const tenantCode = useAuthStore.getState().user?.tenantCode
-    if (!tenantCode) throw new Error('tenantCode unavailable — user not authenticated')
+  generateStaffReport: async (
+    tenantCode: string,
+    payload: StaffReportPayload
+  ): Promise<StaffReportData> => {
     const response = await apiClient.post<ApiEnvelope<StaffReportData>>(
       `/api/v1/tenant/user/staff/reports`,
       payload,
-      { params: { tenantCode } }
+      { params: { tenantCode: requireTenantCode(tenantCode) } }
     )
     return response.data.data
   },
 
   // --- Real HTTP: Broadcast Welcome Message ---
-  broadcastWelcomeMessage: async (payload: BroadcastWelcomePayload): Promise<void> => {
-    const tenantCode = useAuthStore.getState().user?.tenantCode
-    if (!tenantCode) throw new Error('tenantCode unavailable — user not authenticated')
-    await apiClient.post(`/api/v1/tenant/user/welcome`, payload, { params: { tenantCode } })
+  broadcastWelcomeMessage: async (
+    tenantCode: string,
+    payload: BroadcastWelcomePayload
+  ): Promise<void> => {
+    await apiClient.post(`/api/v1/tenant/user/welcome`, payload, {
+      params: { tenantCode: requireTenantCode(tenantCode) },
+    })
   },
 
   // --- Real HTTP: API Token ---
@@ -676,11 +673,10 @@ export const stateAdminApi = {
   },
 
   // --- Real HTTP: Config Status ---
-  getConfigStatus: async (): Promise<ConfigStatusMap> => {
-    const tenantId = getTenantId()
+  getConfigStatus: async (tenantId: string): Promise<ConfigStatusMap> => {
     const response = await apiClient.get<
       ApiEnvelope<{ configs: Record<string, { status: string; mandatory: boolean }> }>
-    >(`/api/v1/tenants/${tenantId}/config/status`)
+    >(`${tenantUrl(tenantId)}/config/status`)
     const configs = response.data.data.configs
     const result: ConfigStatusMap = {}
     for (const [key, val] of Object.entries(configs)) {

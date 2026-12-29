@@ -15,75 +15,88 @@ import { stateAdminQueryKeys } from './state-admin-query-keys'
 import { useAuthStore } from '@/app/store/auth-store'
 import type { UpdateSchemeStatusPayload } from '../../types/scheme-sync'
 
+const useTenantId = () => useAuthStore((state) => state.user?.tenantId ?? '')
+const useTenantCode = () => useAuthStore((state) => state.user?.tenantCode ?? '')
+
 export function useStaffCountsQuery() {
+  const tenantCode = useTenantCode()
   return useQuery({
-    queryKey: stateAdminQueryKeys.staffCounts(),
-    queryFn: stateAdminApi.getStaffCounts,
+    queryKey: stateAdminQueryKeys.staffCounts(tenantCode),
+    queryFn: () => stateAdminApi.getStaffCounts(tenantCode),
   })
 }
 
 export function useLanguageConfigurationQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.languageConfiguration(),
-    queryFn: stateAdminApi.getLanguageConfiguration,
+    queryKey: stateAdminQueryKeys.languageConfiguration(tenantId),
+    queryFn: () => stateAdminApi.getLanguageConfiguration(tenantId),
   })
 }
 
 export function useSaveLanguageConfigurationMutation() {
+  const tenantId = useTenantId()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: SaveLanguageConfigurationPayload) =>
-      stateAdminApi.saveLanguageConfiguration(payload),
+      stateAdminApi.saveLanguageConfiguration(tenantId, payload),
     onSuccess: async (data) => {
-      queryClient.setQueryData(stateAdminQueryKeys.languageConfiguration(), data)
-      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus() })
-      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.messageTemplates() })
+      queryClient.setQueryData(stateAdminQueryKeys.languageConfiguration(tenantId), data)
+      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus(tenantId) })
+      await queryClient.invalidateQueries({
+        queryKey: stateAdminQueryKeys.messageTemplates(tenantId),
+      })
     },
   })
 }
 
 export function useIntegrationConfigurationQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.integrationConfiguration(),
-    queryFn: stateAdminApi.getIntegrationConfiguration,
+    queryKey: stateAdminQueryKeys.integrationConfiguration(tenantId),
+    queryFn: () => stateAdminApi.getIntegrationConfiguration(tenantId),
   })
 }
 
 export function useSaveIntegrationConfigurationMutation() {
+  const tenantId = useTenantId()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: SaveIntegrationConfigurationPayload) =>
-      stateAdminApi.saveIntegrationConfiguration(payload),
+      stateAdminApi.saveIntegrationConfiguration(tenantId, payload),
     onSuccess: async (data) => {
-      queryClient.setQueryData(stateAdminQueryKeys.integrationConfiguration(), data)
-      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus() })
+      queryClient.setQueryData(stateAdminQueryKeys.integrationConfiguration(tenantId), data)
+      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus(tenantId) })
     },
   })
 }
 
 export function useWaterNormsConfigurationQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.waterNormsConfiguration(),
-    queryFn: stateAdminApi.getWaterNormsConfiguration,
+    queryKey: stateAdminQueryKeys.waterNormsConfiguration(tenantId),
+    queryFn: () => stateAdminApi.getWaterNormsConfiguration(tenantId),
   })
 }
 
 export function useSaveWaterNormsConfigurationMutation() {
+  const tenantId = useTenantId()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: SaveWaterNormsConfigurationPayload) =>
-      stateAdminApi.saveWaterNormsConfiguration(payload),
+      stateAdminApi.saveWaterNormsConfiguration(tenantId, payload),
     onSuccess: async (data) => {
-      queryClient.setQueryData(stateAdminQueryKeys.waterNormsConfiguration(), data)
-      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus() })
+      queryClient.setQueryData(stateAdminQueryKeys.waterNormsConfiguration(tenantId), data)
+      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus(tenantId) })
     },
   })
 }
 
 export function useMessageTemplatesQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.messageTemplates(),
-    queryFn: stateAdminApi.getMessageTemplates,
+    queryKey: stateAdminQueryKeys.messageTemplates(tenantId),
+    queryFn: () => stateAdminApi.getMessageTemplates(tenantId),
   })
 }
 
@@ -100,12 +113,12 @@ export function useUploadPumpOperatorsMutation() {
   return useMutation({
     mutationFn: ({ file, tenantCode }: { file: File; tenantCode: string }) =>
       stateAdminApi.uploadPumpOperators(file, tenantCode),
-    onSuccess: async () => {
+    onSuccess: async (_data, variables) => {
       await queryClient.invalidateQueries({
         queryKey: stateAdminQueryKeys.staffListPrefix(),
       })
       await queryClient.invalidateQueries({
-        queryKey: stateAdminQueryKeys.staffCounts(),
+        queryKey: stateAdminQueryKeys.staffCounts(variables.tenantCode),
       })
     },
   })
@@ -123,31 +136,34 @@ export function useUpdateStaffStatusMutation() {
       status: 'ACTIVE' | 'INACTIVE'
       tenantCode: string
     }) => stateAdminApi.updateStaffStatus(id, status, tenantCode),
-    onSuccess: async () => {
+    onSuccess: async (_data, variables) => {
       await queryClient.invalidateQueries({
         queryKey: stateAdminQueryKeys.staffListPrefix(),
       })
       await queryClient.invalidateQueries({
-        queryKey: stateAdminQueryKeys.staffCounts(),
+        queryKey: stateAdminQueryKeys.staffCounts(variables.tenantCode),
       })
     },
   })
 }
 
 export function useConfigurationQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.configuration(),
-    queryFn: stateAdminApi.getConfiguration,
+    queryKey: stateAdminQueryKeys.configuration(tenantId),
+    queryFn: () => stateAdminApi.getConfiguration(tenantId),
   })
 }
 
 export function useSaveConfigurationMutation() {
+  const tenantId = useTenantId()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: SaveConfigurationPayload) => stateAdminApi.saveConfiguration(payload),
+    mutationFn: (payload: SaveConfigurationPayload) =>
+      stateAdminApi.saveConfiguration(tenantId, payload),
     onSuccess: async (data) => {
-      queryClient.setQueryData(stateAdminQueryKeys.configuration(), data)
-      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus() })
+      queryClient.setQueryData(stateAdminQueryKeys.configuration(tenantId), data)
+      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus(tenantId) })
     },
   })
 }
@@ -158,9 +174,9 @@ export function useStateUTAdminsQuery(
   name: string,
   status: string
 ) {
-  const tenantCode = useAuthStore((state) => state.user?.tenantCode ?? '')
+  const tenantCode = useTenantCode()
   return useQuery({
-    queryKey: stateAdminQueryKeys.stateUtAdmins(page, pageSize, name, status),
+    queryKey: stateAdminQueryKeys.stateUtAdmins(tenantCode, page, pageSize, name, status),
     queryFn: async () => {
       const apiPage = await stateAdminApi.getStateUTAdmins(tenantCode, {
         page: page - 1,
@@ -249,19 +265,22 @@ export function useReinviteStateUTAdminMutation() {
 }
 
 export function useEscalationRulesQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.escalationRules(),
-    queryFn: stateAdminApi.getEscalationRules,
+    queryKey: stateAdminQueryKeys.escalationRules(tenantId),
+    queryFn: () => stateAdminApi.getEscalationRules(tenantId),
   })
 }
 
 export function useSaveEscalationRulesMutation() {
+  const tenantId = useTenantId()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: SaveEscalationRulesPayload) => stateAdminApi.saveEscalationRules(payload),
+    mutationFn: (payload: SaveEscalationRulesPayload) =>
+      stateAdminApi.saveEscalationRules(tenantId, payload),
     onSuccess: async (data) => {
-      queryClient.setQueryData(stateAdminQueryKeys.escalationRules(), data)
-      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus() })
+      queryClient.setQueryData(stateAdminQueryKeys.escalationRules(tenantId), data)
+      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus(tenantId) })
     },
   })
 }
@@ -269,49 +288,56 @@ export function useSaveEscalationRulesMutation() {
 // ── Hierarchy ────────────────────────────────────────────────────────────────
 
 export function useLgdHierarchyQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.lgdHierarchy(),
-    queryFn: stateAdminApi.getLgdHierarchy,
+    queryKey: stateAdminQueryKeys.lgdHierarchy(tenantId),
+    queryFn: () => stateAdminApi.getLgdHierarchy(tenantId),
   })
 }
 
 export function useDepartmentHierarchyQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.departmentHierarchy(),
-    queryFn: stateAdminApi.getDepartmentHierarchy,
+    queryKey: stateAdminQueryKeys.departmentHierarchy(tenantId),
+    queryFn: () => stateAdminApi.getDepartmentHierarchy(tenantId),
   })
 }
 
 export function useLgdEditConstraintsQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.lgdEditConstraints(),
-    queryFn: stateAdminApi.getLgdEditConstraints,
+    queryKey: stateAdminQueryKeys.lgdEditConstraints(tenantId),
+    queryFn: () => stateAdminApi.getLgdEditConstraints(tenantId),
   })
 }
 
 export function useDepartmentEditConstraintsQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.departmentEditConstraints(),
-    queryFn: stateAdminApi.getDepartmentEditConstraints,
+    queryKey: stateAdminQueryKeys.departmentEditConstraints(tenantId),
+    queryFn: () => stateAdminApi.getDepartmentEditConstraints(tenantId),
   })
 }
 
 export function useSaveLgdHierarchyMutation() {
+  const tenantId = useTenantId()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (levels: HierarchyLevel[]) => stateAdminApi.saveLgdHierarchy(levels),
+    mutationFn: (levels: HierarchyLevel[]) => stateAdminApi.saveLgdHierarchy(tenantId, levels),
     onSuccess: (data) => {
-      queryClient.setQueryData(stateAdminQueryKeys.lgdHierarchy(), data)
+      queryClient.setQueryData(stateAdminQueryKeys.lgdHierarchy(tenantId), data)
     },
   })
 }
 
 export function useSaveDepartmentHierarchyMutation() {
+  const tenantId = useTenantId()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (levels: HierarchyLevel[]) => stateAdminApi.saveDepartmentHierarchy(levels),
+    mutationFn: (levels: HierarchyLevel[]) =>
+      stateAdminApi.saveDepartmentHierarchy(tenantId, levels),
     onSuccess: (data) => {
-      queryClient.setQueryData(stateAdminQueryKeys.departmentHierarchy(), data)
+      queryClient.setQueryData(stateAdminQueryKeys.departmentHierarchy(tenantId), data)
     },
   })
 }
@@ -395,11 +421,13 @@ export function useUploadSchemeMappingsMutation() {
 }
 
 export function useDownloadSchemesReportMutation() {
-  return useMutation({ mutationFn: () => stateAdminApi.downloadSchemesReport() })
+  const tenantCode = useTenantCode()
+  return useMutation({ mutationFn: () => stateAdminApi.downloadSchemesReport(tenantCode) })
 }
 
 export function useDownloadSchemeMappingsReportMutation() {
-  return useMutation({ mutationFn: () => stateAdminApi.downloadSchemeMappingsReport() })
+  const tenantCode = useTenantCode()
+  return useMutation({ mutationFn: () => stateAdminApi.downloadSchemeMappingsReport(tenantCode) })
 }
 
 export function useTenantStatusQuery(tenantName: string) {
@@ -411,9 +439,10 @@ export function useTenantStatusQuery(tenantName: string) {
 }
 
 export function useConfigStatusQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.configStatus(),
-    queryFn: stateAdminApi.getConfigStatus,
+    queryKey: stateAdminQueryKeys.configStatus(tenantId),
+    queryFn: () => stateAdminApi.getConfigStatus(tenantId),
   })
 }
 
@@ -425,34 +454,39 @@ export function useSystemChannelsQuery() {
 }
 
 export function useLogoQuery() {
+  const tenantId = useTenantId()
   return useQuery({
-    queryKey: stateAdminQueryKeys.logo(),
-    queryFn: stateAdminApi.getLogo,
+    queryKey: stateAdminQueryKeys.logo(tenantId),
+    queryFn: () => stateAdminApi.getLogo(tenantId),
     retry: false,
   })
 }
 
 export function useUpdateLogoMutation() {
+  const tenantId = useTenantId()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (file: File) => stateAdminApi.updateLogo(file),
+    mutationFn: (file: File) => stateAdminApi.updateLogo(tenantId, file),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.logo() })
-      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus() })
+      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.logo(tenantId) })
+      await queryClient.invalidateQueries({ queryKey: stateAdminQueryKeys.configStatus(tenantId) })
     },
   })
 }
 
 export function useBroadcastWelcomeMessageMutation() {
+  const tenantCode = useTenantCode()
   return useMutation({
     mutationFn: (payload: BroadcastWelcomePayload) =>
-      stateAdminApi.broadcastWelcomeMessage(payload),
+      stateAdminApi.broadcastWelcomeMessage(tenantCode, payload),
   })
 }
 
 export function useGenerateStaffReportMutation() {
+  const tenantCode = useTenantCode()
   return useMutation({
-    mutationFn: (payload: StaffReportPayload) => stateAdminApi.generateStaffReport(payload),
+    mutationFn: (payload: StaffReportPayload) =>
+      stateAdminApi.generateStaffReport(tenantCode, payload),
   })
 }
 

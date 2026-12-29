@@ -65,56 +65,40 @@ describe('stateAdminQueryKeys', () => {
     expect(stateAdminQueryKeys.schemeCounts('MH')).toEqual(['state-admin', 'scheme-counts', 'MH'])
   })
 
-  it('exposes stable root and simple configuration keys', () => {
+  it('exposes stable root and system channels keys', () => {
     expect(stateAdminQueryKeys.all).toEqual(['state-admin'])
-    expect(stateAdminQueryKeys.languageConfiguration()).toEqual([
-      'state-admin',
-      'language-configuration',
-    ])
-    expect(stateAdminQueryKeys.integrationConfiguration()).toEqual([
-      'state-admin',
-      'integration-configuration',
-    ])
-    expect(stateAdminQueryKeys.waterNormsConfiguration()).toEqual([
-      'state-admin',
-      'water-norms-configuration',
-    ])
-    expect(stateAdminQueryKeys.messageTemplates()).toEqual(['state-admin', 'message-templates'])
-    expect(stateAdminQueryKeys.configuration()).toEqual(['state-admin', 'configuration'])
-    expect(stateAdminQueryKeys.escalationRules()).toEqual(['state-admin', 'escalation-rules'])
-    expect(stateAdminQueryKeys.lgdHierarchy()).toEqual(['state-admin', 'lgd-hierarchy'])
-    expect(stateAdminQueryKeys.departmentHierarchy()).toEqual([
-      'state-admin',
-      'department-hierarchy',
-    ])
-    expect(stateAdminQueryKeys.lgdEditConstraints()).toEqual([
-      'state-admin',
-      'lgd-edit-constraints',
-    ])
-    expect(stateAdminQueryKeys.departmentEditConstraints()).toEqual([
-      'state-admin',
-      'department-edit-constraints',
-    ])
-    expect(stateAdminQueryKeys.configStatus()).toEqual(['state-admin', 'config-status'])
-    expect(stateAdminQueryKeys.logo()).toEqual(['state-admin', 'logo'])
     expect(stateAdminQueryKeys.systemChannels()).toEqual(['state-admin', 'system-channels'])
-    expect(stateAdminQueryKeys.staffCounts()).toEqual(['state-admin', 'staff-counts'])
+  })
+
+  it.each([
+    ['languageConfiguration', 'language-configuration'],
+    ['integrationConfiguration', 'integration-configuration'],
+    ['waterNormsConfiguration', 'water-norms-configuration'],
+    ['messageTemplates', 'message-templates'],
+    ['configuration', 'configuration'],
+    ['escalationRules', 'escalation-rules'],
+    ['lgdHierarchy', 'lgd-hierarchy'],
+    ['departmentHierarchy', 'department-hierarchy'],
+    ['lgdEditConstraints', 'lgd-edit-constraints'],
+    ['departmentEditConstraints', 'department-edit-constraints'],
+    ['configStatus', 'config-status'],
+    ['logo', 'logo'],
+    ['staffCounts', 'staff-counts'],
+  ] as const)('scopes the %s key to the tenant', (name, segment) => {
+    expect(stateAdminQueryKeys[name]('1')).toEqual(['state-admin', segment, '1'])
   })
 
   it('builds stable keys for state UT admin listings', () => {
-    expect(stateAdminQueryKeys.stateUtAdmins(1, 20, 'acme', 'active')).toEqual([
-      'state-admin',
-      'state-ut-admins',
-      1,
-      20,
-      'acme',
-      'active',
-    ])
+    const listKey = stateAdminQueryKeys.stateUtAdmins('TN', 1, 20, 'acme', 'active')
+    expect(listKey).toEqual(['state-admin', 'state-ut-admins', 'TN', 1, 20, 'acme', 'active'])
     expect(stateAdminQueryKeys.stateUtAdminById('admin-1')).toEqual([
       'state-admin',
       'state-ut-admins',
       'admin-1',
     ])
+
+    const prefix = stateAdminQueryKeys.stateUtAdminsPrefix()
+    expect(listKey.slice(0, prefix.length)).toEqual(prefix)
   })
 
   it('builds stable scheme list and scheme mappings keys as flat primitives', () => {

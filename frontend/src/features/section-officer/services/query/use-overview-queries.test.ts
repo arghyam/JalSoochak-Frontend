@@ -46,10 +46,13 @@ jest.mock('@/app/store/auth-store', () => ({
   ),
 }))
 
-function createWrapper() {
-  const queryClient = new QueryClient({
+function createQueryClient() {
+  return new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
+}
+
+function createWrapper(queryClient = createQueryClient()) {
   return function Wrapper({ children }: PropsWithChildren) {
     return createElement(QueryClientProvider, { client: queryClient }, children)
   }
@@ -72,27 +75,54 @@ describe('sectionOfficerQueryKeys — overview keys', () => {
   })
 
   it('generates a stable outageReasons key', () => {
-    expect(sectionOfficerQueryKeys.outageReasons('2026-01-01', '2026-01-31')).toEqual([
+    expect(
+      sectionOfficerQueryKeys.outageReasons(
+        MOCK_TENANT_ID,
+        MOCK_USER_ID,
+        '2026-01-01',
+        '2026-01-31'
+      )
+    ).toEqual([
       'section-officer',
       'outage-reasons',
+      MOCK_TENANT_ID,
+      MOCK_USER_ID,
       '2026-01-01',
       '2026-01-31',
     ])
   })
 
   it('generates a stable nonSubmissionReasons key', () => {
-    expect(sectionOfficerQueryKeys.nonSubmissionReasons('2026-01-01', '2026-01-31')).toEqual([
+    expect(
+      sectionOfficerQueryKeys.nonSubmissionReasons(
+        MOCK_TENANT_ID,
+        MOCK_USER_ID,
+        '2026-01-01',
+        '2026-01-31'
+      )
+    ).toEqual([
       'section-officer',
       'non-submission-reasons',
+      MOCK_TENANT_ID,
+      MOCK_USER_ID,
       '2026-01-01',
       '2026-01-31',
     ])
   })
 
   it('generates a stable submissionStatus key', () => {
-    expect(sectionOfficerQueryKeys.submissionStatus('2026-01-01', '2026-01-31')).toEqual([
+    expect(
+      sectionOfficerQueryKeys.submissionStatus(
+        MOCK_TENANT_ID,
+        MOCK_USER_ID,
+        '2026-01-01',
+        '2026-01-31'
+      )
+    ).toEqual([
       'section-officer',
       'submission-status',
+      MOCK_TENANT_ID,
+      MOCK_USER_ID,
       '2026-01-01',
       '2026-01-31',
     ])
@@ -139,6 +169,26 @@ describe('useSchemesCountQuery', () => {
 
     const { result } = renderHook(() => useSchemesCountQuery(), { wrapper: createWrapper() })
     await waitFor(() => expect(result.current.isError).toBe(true))
+  })
+})
+
+// ── Identity scoping ──────────────────────────────────────────────────────────
+
+describe('overview hooks cache per tenant and user', () => {
+  it.each([
+    [useOutageReasonsQuery, 'getOutageReasons', 'outageReasons'],
+    [useNonSubmissionReasonsQuery, 'getNonSubmissionReasons', 'nonSubmissionReasons'],
+    [useSubmissionStatusQuery, 'getSubmissionStatus', 'submissionStatus'],
+    [useDashboardStatsQuery, 'getDashboardStats', 'dashboardStats'],
+  ] as const)('%p', (useHook, method, key) => {
+    jest.mocked(overviewApi[method]).mockReturnValueOnce(new Promise<never>(() => {}))
+    const queryClient = createQueryClient()
+    renderHook(() => useHook('2026-01-01', '2026-01-31'), { wrapper: createWrapper(queryClient) })
+
+    const [query] = queryClient.getQueryCache().getAll()
+    expect(query.queryKey).toEqual(
+      sectionOfficerQueryKeys[key](MOCK_TENANT_ID, MOCK_USER_ID, '2026-01-01', '2026-01-31')
+    )
   })
 })
 
