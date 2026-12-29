@@ -1,3 +1,12 @@
+import type {
+  AverageSchemeRegularityResponse,
+  AverageWaterSupplyPerRegionResponse,
+  ContinuousSchemesResponse,
+  CriticalSchemesResponse,
+  NationalDashboardResponse,
+  SchemeRegularityPeriodicResponse,
+  WaterQuantityPeriodicResponse,
+} from '../types'
 import {
   getRegularityKpi,
   getRegularityKpiFromNationalDashboard,
@@ -8,90 +17,128 @@ import {
   hasWaterSupplyData,
   resolveDaysInRange,
 } from '../utils/formulas'
+import { type KpiFigure, type KpiQuery, combineKpiQueries, toKpiFigure } from '../utils/kpi-figure'
+
+/** The queries behind the KPI tiles. One the level or layout doesn't need stays without data. */
+export type CentralDashboardKpiQueries = {
+  readonly averageWaterSupply: KpiQuery<AverageWaterSupplyPerRegionResponse>
+  readonly continuousSchemes: KpiQuery<ContinuousSchemesResponse>
+  readonly criticalSchemes: KpiQuery<CriticalSchemesResponse>
+  readonly currentRegularity: KpiQuery<AverageSchemeRegularityResponse>
+  readonly currentWaterSupply: KpiQuery<AverageWaterSupplyPerRegionResponse>
+  /**
+   * The leaf queries cover the selected duration. The trend charts' copies may cover a widened
+   * 30-day window, which would silently change the village tiles.
+   */
+  readonly leafSchemeRegularity: KpiQuery<SchemeRegularityPeriodicResponse>
+  readonly leafWaterQuantity: KpiQuery<WaterQuantityPeriodicResponse>
+  readonly national: KpiQuery<NationalDashboardResponse>
+  readonly previousContinuousSchemes: KpiQuery<ContinuousSchemesResponse>
+  readonly previousLeafSchemeQuantity: KpiQuery<SchemeRegularityPeriodicResponse>
+  readonly previousLeafSchemeRegularity: KpiQuery<SchemeRegularityPeriodicResponse>
+  readonly previousLeafWaterQuantity: KpiQuery<WaterQuantityPeriodicResponse>
+  readonly previousNational: KpiQuery<NationalDashboardResponse>
+  readonly previousRegularity: KpiQuery<AverageSchemeRegularityResponse>
+  readonly previousWaterSupply: KpiQuery<AverageWaterSupplyPerRegionResponse>
+}
+
+export type WaterSupplyKpiFigures = {
+  quantityMld: KpiFigure
+  quantityLpcd: KpiFigure
+}
 
 type UseCentralDashboardKpisParams = {
   averagePersonsPerHousehold: number
-  averageWaterSupplyData: Parameters<typeof getWaterSupplyKpis>[0]
-  currentRegularityKpiData: Parameters<typeof getRegularityKpi>[0]
-  currentWaterSupplyKpiData: Parameters<typeof hasWaterSupplyData>[0]
-  filteredNationalDashboardData: Parameters<typeof getWaterSupplyKpisFromNationalDashboard>[0]
-  filteredPreviousNationalDashboardData: Parameters<
-    typeof getWaterSupplyKpisFromNationalDashboard
-  >[0]
   isCentralLandingView: boolean
   isHierarchyLeafSelected: boolean
+  kpiQueries: CentralDashboardKpiQueries
   nationalDefaultAverageMembersPerHousehold: number
   previousAnalyticsRange: {
     startDate: string
     endDate: string
   }
-  previousRegularityKpiData: Parameters<typeof getRegularityKpi>[0]
-  previousSchemeQuantityPeriodicData: Parameters<typeof getWaterSupplyKpisFromPeriodic>[0]
-  previousSchemeRegularityPeriodicData: Parameters<typeof getRegularityKpiFromPeriodic>[0]
-  previousWaterQuantityPeriodicData: Parameters<typeof getWaterSupplyKpisFromPeriodic>[1]
-  previousWaterSupplyKpiData: Parameters<typeof getWaterSupplyKpis>[0]
-  schemeRegularityPeriodicData: Parameters<typeof getWaterSupplyKpisFromPeriodic>[0]
-  waterQuantityPeriodicData: Parameters<typeof getWaterSupplyKpisFromPeriodic>[1]
 }
+
+/** The region's own response while it reports supplied water, else the child-region one. */
+const pickWaterSupplyQuery = (
+  own: KpiQuery<AverageWaterSupplyPerRegionResponse>,
+  children: KpiQuery<AverageWaterSupplyPerRegionResponse>
+): KpiQuery<AverageWaterSupplyPerRegionResponse> => ({
+  data: hasWaterSupplyData(own.data) ? own.data : (children.data ?? own.data),
+  isLoading: own.isLoading || children.isLoading,
+  isError: own.isError || children.isError,
+})
+
+const toWaterSupplyFigures = <TData>(
+  query: KpiQuery<TData>,
+  read: (data: TData) => { quantityMld: number; quantityLpcd: number }
+): WaterSupplyKpiFigures => ({
+  quantityMld: toKpiFigure(query, (data) => read(data).quantityMld),
+  quantityLpcd: toKpiFigure(query, (data) => read(data).quantityLpcd),
+})
+
+/** MLD needs only the litres supplied; LPCD also needs the tap-connection days. */
+const toLeafWaterSupplyFigures = (
+  schemeQuantity: KpiQuery<SchemeRegularityPeriodicResponse>,
+  waterQuantity: KpiQuery<WaterQuantityPeriodicResponse>,
+  averagePersonsPerHousehold: number
+): WaterSupplyKpiFigures => ({
+  quantityMld: toKpiFigure(
+    schemeQuantity,
+    (data) =>
+      getWaterSupplyKpisFromPeriodic(data, undefined, averagePersonsPerHousehold).quantityMld
+  ),
+  quantityLpcd: toKpiFigure(
+    combineKpiQueries(schemeQuantity, waterQuantity),
+    ([schemeData, waterData]) =>
+      getWaterSupplyKpisFromPeriodic(schemeData, waterData, averagePersonsPerHousehold).quantityLpcd
+  ),
+})
 
 export function useCentralDashboardKpis({
   averagePersonsPerHousehold,
-  averageWaterSupplyData,
-  currentRegularityKpiData,
-  currentWaterSupplyKpiData,
-  filteredNationalDashboardData,
-  filteredPreviousNationalDashboardData,
   isCentralLandingView,
   isHierarchyLeafSelected,
+  kpiQueries,
   nationalDefaultAverageMembersPerHousehold,
   previousAnalyticsRange,
-  previousRegularityKpiData,
-  previousSchemeQuantityPeriodicData,
-  previousSchemeRegularityPeriodicData,
-  previousWaterQuantityPeriodicData,
-  previousWaterSupplyKpiData,
-  schemeRegularityPeriodicData,
-  waterQuantityPeriodicData,
 }: UseCentralDashboardKpisParams) {
+  const readNationalWaterSupply = (data: NationalDashboardResponse) =>
+    getWaterSupplyKpisFromNationalDashboard(data, nationalDefaultAverageMembersPerHousehold)
+  const readWaterSupply = (data: AverageWaterSupplyPerRegionResponse) =>
+    getWaterSupplyKpis(data, averagePersonsPerHousehold)
+
   const currentWaterSupplyKpis = isCentralLandingView
-    ? getWaterSupplyKpisFromNationalDashboard(
-        filteredNationalDashboardData,
-        nationalDefaultAverageMembersPerHousehold
-      )
+    ? toWaterSupplyFigures(kpiQueries.national, readNationalWaterSupply)
     : isHierarchyLeafSelected
-      ? getWaterSupplyKpisFromPeriodic(
-          schemeRegularityPeriodicData,
-          waterQuantityPeriodicData,
+      ? toLeafWaterSupplyFigures(
+          kpiQueries.leafSchemeRegularity,
+          kpiQueries.leafWaterQuantity,
           averagePersonsPerHousehold
         )
-      : getWaterSupplyKpis(
-          hasWaterSupplyData(currentWaterSupplyKpiData)
-            ? currentWaterSupplyKpiData
-            : averageWaterSupplyData,
-          averagePersonsPerHousehold
+      : toWaterSupplyFigures(
+          pickWaterSupplyQuery(kpiQueries.currentWaterSupply, kpiQueries.averageWaterSupply),
+          readWaterSupply
         )
   const previousWaterSupplyKpis = isCentralLandingView
-    ? getWaterSupplyKpisFromNationalDashboard(
-        filteredPreviousNationalDashboardData,
-        nationalDefaultAverageMembersPerHousehold
-      )
+    ? toWaterSupplyFigures(kpiQueries.previousNational, readNationalWaterSupply)
     : isHierarchyLeafSelected
-      ? getWaterSupplyKpisFromPeriodic(
-          previousSchemeQuantityPeriodicData,
-          previousWaterQuantityPeriodicData,
+      ? toLeafWaterSupplyFigures(
+          kpiQueries.previousLeafSchemeQuantity,
+          kpiQueries.previousLeafWaterQuantity,
           averagePersonsPerHousehold
         )
-      : getWaterSupplyKpis(previousWaterSupplyKpiData, averagePersonsPerHousehold)
+      : toWaterSupplyFigures(kpiQueries.previousWaterSupply, readWaterSupply)
   const currentRegularityKpi = isCentralLandingView
-    ? getRegularityKpiFromNationalDashboard(filteredNationalDashboardData)
+    ? toKpiFigure(kpiQueries.national, getRegularityKpiFromNationalDashboard)
     : isHierarchyLeafSelected
-      ? getRegularityKpiFromPeriodic(schemeRegularityPeriodicData)
-      : getRegularityKpi(currentRegularityKpiData)
+      ? toKpiFigure(kpiQueries.leafSchemeRegularity, getRegularityKpiFromPeriodic)
+      : toKpiFigure(kpiQueries.currentRegularity, getRegularityKpi)
   const previousRegularityKpi = isCentralLandingView
-    ? getRegularityKpiFromNationalDashboard(filteredPreviousNationalDashboardData)
+    ? toKpiFigure(kpiQueries.previousNational, getRegularityKpiFromNationalDashboard)
     : isHierarchyLeafSelected
-      ? getRegularityKpiFromPeriodic(previousSchemeRegularityPeriodicData)
-      : getRegularityKpi(previousRegularityKpiData)
+      ? toKpiFigure(kpiQueries.previousLeafSchemeRegularity, getRegularityKpiFromPeriodic)
+      : toKpiFigure(kpiQueries.previousRegularity, getRegularityKpi)
   const comparisonDays = resolveDaysInRange(
     undefined,
     previousAnalyticsRange.startDate,
@@ -100,8 +147,20 @@ export function useCentralDashboardKpis({
 
   return {
     comparisonDays,
+    continuousSchemesCount: toKpiFigure(
+      kpiQueries.continuousSchemes,
+      ({ continuousSchemeCount }) => continuousSchemeCount
+    ),
+    criticalSchemesCount: toKpiFigure(
+      kpiQueries.criticalSchemes,
+      ({ criticalSchemeCount }) => criticalSchemeCount
+    ),
     currentRegularityKpi,
     currentWaterSupplyKpis,
+    previousContinuousSchemesCount: toKpiFigure(
+      kpiQueries.previousContinuousSchemes,
+      ({ continuousSchemeCount }) => continuousSchemeCount
+    ),
     previousRegularityKpi,
     previousWaterSupplyKpis,
   }

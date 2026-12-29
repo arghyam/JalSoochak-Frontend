@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, type UseQueryResult } from '@tanstack/react-query'
 import { dashboardApi } from '../services/api/dashboard-api'
 import { useAverageSchemeRegularityQuery } from '../services/query/use-average-scheme-regularity-query'
 import { useAverageWaterSupplyPerRegionQuery } from '../services/query/use-average-water-supply-per-region-query'
@@ -28,8 +28,10 @@ import {
   resolvePositiveNumber,
 } from '../utils/central-dashboard-helpers'
 import { getPreviousPeriodRange } from '../utils/formulas'
+import type { KpiQuery } from '../utils/kpi-figure'
 import { isRegionUnavailableError } from '../utils/onboarded-regions'
 import { resolveWaterQuantityPeriodicScale } from '../utils/quantity-periodic'
+import type { CentralDashboardKpiQueries } from './use-central-dashboard-kpis'
 import { useOnboardedChildMetrics } from './use-onboarded-child-metrics'
 
 const SCHEME_PERFORMANCE_PAGE_SIZE = 15
@@ -85,6 +87,17 @@ const isQueryPending = (enabled: boolean, isLoading: boolean, isFetching: boolea
 // analytics-service answers 404 for a region the phased rollout hides: that is "no data".
 const isQueryFailure = (isError: boolean, error: unknown) =>
   isError && !isRegionUnavailableError(error)
+
+const toKpiQuery = <TData>({
+  data,
+  isLoading,
+  isError,
+  error,
+}: Pick<UseQueryResult<TData>, 'data' | 'isLoading' | 'isError' | 'error'>): KpiQuery<TData> => ({
+  data,
+  isLoading,
+  isError: isQueryFailure(isError, error),
+})
 
 export function useCentralDashboardQueries({
   activeTenantIds,
@@ -617,11 +630,11 @@ export function useCentralDashboardQueries({
     params: regularityTrendPeriodicAnalyticsParams,
     enabled: shouldFetch('regularityTrend', regularityTrendPeriodicAnalyticsParams),
   })
-  const { data: kpiWaterQuantityPeriodicData } = useWaterQuantityPeriodicQuery({
+  const leafWaterQuantityQuery = useWaterQuantityPeriodicQuery({
     params: quantityKpiPeriodicAnalyticsParams,
     enabled: shouldFetch('leafKpiPeriodic', quantityKpiPeriodicAnalyticsParams),
   })
-  const { data: kpiSchemeRegularityPeriodicData } = useSchemeRegularityPeriodicQuery({
+  const leafSchemeRegularityQuery = useSchemeRegularityPeriodicQuery({
     params: regularityKpiPeriodicAnalyticsParams,
     enabled: shouldFetch('leafKpiPeriodic', regularityKpiPeriodicAnalyticsParams),
   })
@@ -635,7 +648,11 @@ export function useCentralDashboardQueries({
     params: outageReasonsPeriodicAnalyticsParams,
     enabled: isOutageTrendEnabled,
   })
-  const { data: previousNationalDashboardData } = useNationalDashboardQuery({
+  const {
+    data: previousNationalDashboardData,
+    isLoading: isPreviousNationalDashboardLoading = false,
+    isError: isPreviousNationalDashboardError = false,
+  } = useNationalDashboardQuery({
     params: previousNationalDashboardParams,
     enabled: Boolean(previousNationalDashboardParams),
   })
@@ -654,11 +671,11 @@ export function useCentralDashboardQueries({
     nationalBoundary: null,
     stateWiseBoundaries: [],
   }
-  const { data: currentWaterSupplyKpiData } = useAverageWaterSupplyPerRegionQuery({
+  const currentWaterSupplyKpiQuery = useAverageWaterSupplyPerRegionQuery({
     params: currentWaterSupplyAnalyticsParams,
     enabled: shouldFetch('waterSupplyKpi', currentWaterSupplyAnalyticsParams),
   })
-  const { data: rawPreviousWaterSupplyKpiData } = useAverageWaterSupplyPerRegionQuery({
+  const previousWaterSupplyKpiQuery = useAverageWaterSupplyPerRegionQuery({
     params: previousWaterSupplyAnalyticsParams,
     enabled: shouldFetch('waterSupplyKpi', previousWaterSupplyAnalyticsParams),
   })
@@ -702,11 +719,11 @@ export function useCentralDashboardQueries({
     params: schemePerformanceAnalyticsParams,
     enabled: isSchemePerformanceEnabled,
   })
-  const { data: criticalSchemesData } = useCriticalSchemesQuery({
+  const criticalSchemesQuery = useCriticalSchemesQuery({
     params: criticalSchemesAnalyticsParams,
     enabled: shouldFetch('criticalSchemes', criticalSchemesAnalyticsParams),
   })
-  const { data: continuousSchemesData } = useContinuousSchemesQuery({
+  const continuousSchemesQuery = useContinuousSchemesQuery({
     params: continuousSchemesAnalyticsParams,
     enabled: shouldFetch('continuousSchemes', continuousSchemesAnalyticsParams),
   })
@@ -714,7 +731,7 @@ export function useCentralDashboardQueries({
     params: previousCriticalSchemesAnalyticsParams,
     enabled: shouldFetch('criticalSchemes', previousCriticalSchemesAnalyticsParams),
   })
-  const { data: previousContinuousSchemesData } = useContinuousSchemesQuery({
+  const previousContinuousSchemesQuery = useContinuousSchemesQuery({
     params: previousContinuousSchemesAnalyticsParams,
     enabled: shouldFetch('continuousSchemes', previousContinuousSchemesAnalyticsParams),
   })
@@ -741,11 +758,11 @@ export function useCentralDashboardQueries({
     params: outageReasonsAnalyticsParams,
     enabled: isOutageReasonsEnabled,
   })
-  const { data: currentRegularityKpiData } = useAverageSchemeRegularityQuery({
+  const currentRegularityKpiQuery = useAverageSchemeRegularityQuery({
     params: currentRegularityAnalyticsParams,
     enabled: shouldFetch('regularityKpi', currentRegularityAnalyticsParams),
   })
-  const { data: previousRegularityKpiData } = useAverageSchemeRegularityQuery({
+  const previousRegularityKpiQuery = useAverageSchemeRegularityQuery({
     params: previousRegularityAnalyticsParams,
     enabled: shouldFetch('regularityKpi', previousRegularityAnalyticsParams),
   })
@@ -797,11 +814,11 @@ export function useCentralDashboardQueries({
               previousAnalyticsRange.endDate
             ),
           }
-  const { data: previousWaterQuantityPeriodicData } = useWaterQuantityPeriodicQuery({
+  const previousLeafWaterQuantityQuery = useWaterQuantityPeriodicQuery({
     params: previousQuantityPeriodicAnalyticsParams,
     enabled: shouldFetch('leafKpiPeriodic', previousQuantityPeriodicAnalyticsParams),
   })
-  const { data: previousSchemeRegularityPeriodicData } = useSchemeRegularityPeriodicQuery({
+  const previousLeafSchemeRegularityQuery = useSchemeRegularityPeriodicQuery({
     params: previousRegularityPeriodicAnalyticsParams,
     enabled: shouldFetch('leafKpiPeriodic', previousRegularityPeriodicAnalyticsParams),
   })
@@ -829,7 +846,7 @@ export function useCentralDashboardQueries({
               previousAnalyticsRange.endDate
             ),
           }
-  const { data: previousSchemeQuantityPeriodicData } = useSchemeRegularityPeriodicQuery({
+  const previousLeafSchemeQuantityQuery = useSchemeRegularityPeriodicQuery({
     params: previousQuantityTrendPeriodicAnalyticsParams,
     enabled: shouldFetch('leafKpiPeriodic', previousQuantityTrendPeriodicAnalyticsParams),
   })
@@ -849,7 +866,6 @@ export function useCentralDashboardQueries({
     })),
   })
   const averageWaterSupplyData = retainOnboarded(rawAverageWaterSupplyData)
-  const previousWaterSupplyKpiData = retainOnboarded(rawPreviousWaterSupplyKpiData)
   const averageSchemeRegularityData = retainOnboarded(rawAverageSchemeRegularityData)
   const waterQuantityRegionWiseData = retainOnboarded(rawWaterQuantityRegionWiseData)
   const readingSubmissionRateData = retainOnboarded(rawReadingSubmissionRateData)
@@ -983,6 +999,38 @@ export function useCentralDashboardQueries({
     schemePerformanceError
   )
   const isSubmissionStatusError = isQueryFailure(isSubmissionStatusErrorRaw, submissionStatusError)
+  const kpiQueries: CentralDashboardKpiQueries = {
+    averageWaterSupply: {
+      data: averageWaterSupplyData,
+      isLoading: isAverageWaterSupplyLoading,
+      isError: isAverageWaterSupplyError,
+    },
+    continuousSchemes: toKpiQuery(continuousSchemesQuery),
+    criticalSchemes: toKpiQuery(criticalSchemesQuery),
+    currentRegularity: toKpiQuery(currentRegularityKpiQuery),
+    currentWaterSupply: toKpiQuery(currentWaterSupplyKpiQuery),
+    leafSchemeRegularity: toKpiQuery(leafSchemeRegularityQuery),
+    leafWaterQuantity: toKpiQuery(leafWaterQuantityQuery),
+    national: {
+      data: filteredNationalDashboardData,
+      isLoading: isNationalDashboardLoading,
+      isError: isNationalDashboardError,
+    },
+    previousContinuousSchemes: toKpiQuery(previousContinuousSchemesQuery),
+    previousLeafSchemeQuantity: toKpiQuery(previousLeafSchemeQuantityQuery),
+    previousLeafSchemeRegularity: toKpiQuery(previousLeafSchemeRegularityQuery),
+    previousLeafWaterQuantity: toKpiQuery(previousLeafWaterQuantityQuery),
+    previousNational: {
+      data: filteredPreviousNationalDashboardData,
+      isLoading: isPreviousNationalDashboardLoading,
+      isError: isPreviousNationalDashboardError,
+    },
+    previousRegularity: toKpiQuery(previousRegularityKpiQuery),
+    previousWaterSupply: {
+      ...toKpiQuery(previousWaterSupplyKpiQuery),
+      data: retainOnboarded(previousWaterSupplyKpiQuery.data),
+    },
+  }
 
   const nationalDemandInputsByTenantId = nationalQuantityTenantIds.reduce<
     Map<number, { averagePersonsPerHousehold: number; litersPerPersonPerDay: number }>
@@ -1005,13 +1053,8 @@ export function useCentralDashboardQueries({
     analyticsParams,
     averageSchemeRegularityData,
     averageWaterSupplyData,
-    continuousSchemesData,
-    criticalSchemesData,
-    currentRegularityKpiData,
-    currentWaterSupplyKpiData,
     filteredNationalDashboardBoundaries,
     filteredNationalDashboardData,
-    filteredPreviousNationalDashboardData,
     isAverageSchemeRegularityPending,
     isAverageWaterSupplyPending,
     isCentralLandingView,
@@ -1046,8 +1089,7 @@ export function useCentralDashboardQueries({
     isNationalSchemeQuantityPeriodicFetching,
     isNationalSchemeRegularityPeriodicFetching,
     isSchemeRegularityPeriodicFetching,
-    kpiSchemeRegularityPeriodicData,
-    kpiWaterQuantityPeriodicData,
+    kpiQueries,
     nationalDemandInputsByTenantId,
     nationalDashboardBoundariesData,
     nationalSchemeQuantityPeriodicData,
@@ -1055,13 +1097,7 @@ export function useCentralDashboardQueries({
     outageReasonsData,
     outageReasonsPeriodicData,
     previousAnalyticsRange,
-    previousContinuousSchemesData,
     previousCriticalSchemesData,
-    previousRegularityKpiData,
-    previousSchemeQuantityPeriodicData,
-    previousSchemeRegularityPeriodicData,
-    previousWaterQuantityPeriodicData,
-    previousWaterSupplyKpiData,
     readingSubmissionRateData,
     schemePerformanceAnalyticsParams,
     schemePerformanceData,

@@ -5,6 +5,8 @@ import { MdOutlineWaterDrop } from 'react-icons/md'
 import waterTapIcon from '@/assets/media/water-tap_1822589 1.svg'
 import wallClockIcon from '@/assets/media/wall-clock.svg'
 import { calculateAbsoluteChange, calculatePercentChange } from '../utils/formulas'
+import type { KpiFigure } from '../utils/kpi-figure'
+import type { WaterSupplyKpiFigures } from './use-central-dashboard-kpis'
 
 const formulaTooltipTextStyle = {
   fontSize: '12px',
@@ -34,23 +36,18 @@ type Trend = {
   text: string
 }
 
-type WaterSupplyKpis = {
-  quantityMld: number
-  quantityLpcd: number
-}
-
 type BuildCentralDashboardKpiMetricsParams = {
   comparisonDays: number
-  currentRegularityKpi: number
-  currentWaterSupplyKpis: WaterSupplyKpis
+  currentRegularityKpi: KpiFigure
+  currentWaterSupplyKpis: WaterSupplyKpiFigures
   isCentralLandingView: boolean
   numberLocale: string
-  previousContinuousSchemesCount: number
-  previousRegularityKpi: number
-  previousWaterSupplyKpis: WaterSupplyKpis
+  previousContinuousSchemesCount: KpiFigure
+  previousRegularityKpi: KpiFigure
+  previousWaterSupplyKpis: WaterSupplyKpiFigures
   t: TFunction<'dashboard'>
-  continuousSchemesCount: number
-  criticalSchemesCount: number
+  continuousSchemesCount: KpiFigure
+  criticalSchemesCount: KpiFigure
 }
 
 export function buildCentralDashboardKpiMetrics({
@@ -68,6 +65,12 @@ export function buildCentralDashboardKpiMetrics({
 }: BuildCentralDashboardKpiMetricsParams) {
   const formatNumber = (value: number, options?: Intl.NumberFormatOptions) =>
     new Intl.NumberFormat(numberLocale, options).format(value)
+
+  const formatFigure = (figure: KpiFigure, format: (value: number) => string) => {
+    if (figure === 'failed') return t('common:na')
+    if (figure === 'missing') return '—'
+    return format(figure)
+  }
 
   const formatQuantityMld = (value: number) => {
     if (!Number.isFinite(value)) {
@@ -162,15 +165,29 @@ export function buildCentralDashboardKpiMetrics({
     }
   }
 
-  const quantityMldChange = calculatePercentChange(
-    currentWaterSupplyKpis.quantityMld,
-    previousWaterSupplyKpis.quantityMld
-  )
-  const quantityLpcdChange = calculateAbsoluteChange(
-    currentWaterSupplyKpis.quantityLpcd,
-    previousWaterSupplyKpis.quantityLpcd
-  )
-  const regularityChange = calculatePercentChange(currentRegularityKpi, previousRegularityKpi)
+  /** A change needs both periods: against a missing one it would read as a false ±100%. */
+  const compareFigures = (
+    current: KpiFigure,
+    previous: KpiFigure,
+    buildTrend: (currentValue: number, previousValue: number) => Trend
+  ): Trend | undefined =>
+    typeof current === 'number' && typeof previous === 'number'
+      ? buildTrend(current, previous)
+      : undefined
+
+  const buildPercentTrend = (currentValue: number, previousValue: number) =>
+    buildNeutralAwareTrend(
+      currentValue,
+      calculatePercentChange(currentValue, previousValue),
+      formatPercentTrend
+    )
+
+  const buildLpcdTrend = (currentValue: number, previousValue: number) =>
+    buildNeutralAwareTrend(
+      currentValue,
+      calculateAbsoluteChange(currentValue, previousValue),
+      formatLpcdTrend
+    )
 
   const metrics = [
     {
@@ -178,8 +195,12 @@ export function buildCentralDashboardKpiMetrics({
       label: t('kpi.labels.schemesSupplyingWater', {
         defaultValue: 'Schemes Supplying Water',
       }),
-      value: formatNumber(continuousSchemesCount),
-      trend: buildCountPercentTrend(continuousSchemesCount, previousContinuousSchemesCount),
+      value: formatFigure(continuousSchemesCount, formatNumber),
+      trend: compareFigures(
+        continuousSchemesCount,
+        previousContinuousSchemesCount,
+        buildCountPercentTrend
+      ),
       tooltipContent: t('kpi.tooltips.schemesSupplyingWater.description', {
         defaultValue:
           'Count of schemes (irrespective of work status) that supplied water for at least one day during the selected date range.',
@@ -188,11 +209,11 @@ export function buildCentralDashboardKpiMetrics({
     {
       id: 'QUANTITY_MLD',
       label: t('kpi.labels.quantityInMld', { defaultValue: 'Quantity in MLD' }),
-      value: formatQuantityMld(currentWaterSupplyKpis.quantityMld),
-      trend: buildNeutralAwareTrend(
+      value: formatFigure(currentWaterSupplyKpis.quantityMld, formatQuantityMld),
+      trend: compareFigures(
         currentWaterSupplyKpis.quantityMld,
-        quantityMldChange,
-        formatPercentTrend
+        previousWaterSupplyKpis.quantityMld,
+        buildPercentTrend
       ),
       icon: (
         <Flex w="48px" h="48px" borderRadius="100px" bg="#EAF2FA" align="center" justify="center">
@@ -237,14 +258,13 @@ export function buildCentralDashboardKpiMetrics({
     {
       id: 'QUANTITY_LPCD',
       label: t('kpi.labels.quantityInLpcd', { defaultValue: 'Quantity in LPCD' }),
-      value: formatNumber(currentWaterSupplyKpis.quantityLpcd, {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 1,
-      }),
-      trend: buildNeutralAwareTrend(
+      value: formatFigure(currentWaterSupplyKpis.quantityLpcd, (value) =>
+        formatNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 1 })
+      ),
+      trend: compareFigures(
         currentWaterSupplyKpis.quantityLpcd,
-        quantityLpcdChange,
-        formatLpcdTrend
+        previousWaterSupplyKpis.quantityLpcd,
+        buildLpcdTrend
       ),
       icon: (
         <Flex w="48px" h="48px" borderRadius="100px" bg="#EAF2FA" align="center" justify="center">
@@ -295,11 +315,11 @@ export function buildCentralDashboardKpiMetrics({
     {
       id: 'REGULARITY',
       label: t('kpi.labels.regularity', { defaultValue: 'Regularity' }),
-      value: `${formatNumber(currentRegularityKpi, {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 1,
-      })}%`,
-      trend: buildNeutralAwareTrend(currentRegularityKpi, regularityChange, formatPercentTrend),
+      value: formatFigure(
+        currentRegularityKpi,
+        (value) => `${formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+      ),
+      trend: compareFigures(currentRegularityKpi, previousRegularityKpi, buildPercentTrend),
       icon: (
         <Flex w="48px" h="48px" borderRadius="100px" bg="#EAF2FA" align="center" justify="center">
           <Image src={wallClockIcon} alt="" w="24px" h="24px" />
@@ -332,7 +352,7 @@ export function buildCentralDashboardKpiMetrics({
     {
       id: 'CRITICAL_SCHEMES',
       label: t('kpi.labels.criticalSchemes', { defaultValue: 'Critical Schemes' }),
-      value: formatNumber(criticalSchemesCount),
+      value: formatFigure(criticalSchemesCount, formatNumber),
       tooltipContent: t('kpi.tooltips.criticalSchemes.description', {
         days: 30,
         defaultValue:

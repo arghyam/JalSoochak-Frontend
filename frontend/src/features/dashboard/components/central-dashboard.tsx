@@ -342,13 +342,8 @@ export function CentralDashboard({
   const {
     averageSchemeRegularityData,
     averageWaterSupplyData,
-    continuousSchemesData,
-    criticalSchemesData,
-    currentRegularityKpiData,
-    currentWaterSupplyKpiData,
     filteredNationalDashboardBoundaries,
     filteredNationalDashboardData,
-    filteredPreviousNationalDashboardData,
     isCentralLandingView,
     isOverallPerformanceError,
     isOverallPerformanceLoading,
@@ -380,8 +375,7 @@ export function CentralDashboard({
     isNationalSchemeQuantityPeriodicFetching,
     isNationalSchemeRegularityPeriodicFetching,
     isSchemeRegularityPeriodicFetching,
-    kpiSchemeRegularityPeriodicData,
-    kpiWaterQuantityPeriodicData,
+    kpiQueries,
     nationalDemandInputsByTenantId,
     nationalSchemeQuantityPeriodicData,
     nationalSchemeRegularityPeriodicData,
@@ -389,12 +383,6 @@ export function CentralDashboard({
     outageReasonsData,
     outageReasonsPeriodicData,
     previousAnalyticsRange,
-    previousContinuousSchemesData,
-    previousRegularityKpiData,
-    previousSchemeQuantityPeriodicData,
-    previousSchemeRegularityPeriodicData,
-    previousWaterQuantityPeriodicData,
-    previousWaterSupplyKpiData,
     readingSubmissionRateData,
     schemePerformanceAnalyticsParams,
     schemePerformanceData,
@@ -539,32 +527,13 @@ export function CentralDashboard({
     tenantBoundaryRegions: tenantBoundaryData?.childRegions,
     waterQuantityPeriodicData,
   })
-  const {
-    comparisonDays,
-    currentRegularityKpi,
-    currentWaterSupplyKpis,
-    previousRegularityKpi,
-    previousWaterSupplyKpis,
-  } = useCentralDashboardKpis({
+  const kpis = useCentralDashboardKpis({
     averagePersonsPerHousehold,
-    averageWaterSupplyData,
-    currentRegularityKpiData,
-    currentWaterSupplyKpiData,
-    filteredNationalDashboardData,
-    filteredPreviousNationalDashboardData,
     isCentralLandingView,
     isHierarchyLeafSelected,
+    kpiQueries,
     nationalDefaultAverageMembersPerHousehold,
     previousAnalyticsRange,
-    previousRegularityKpiData,
-    previousSchemeQuantityPeriodicData,
-    previousSchemeRegularityPeriodicData,
-    previousWaterQuantityPeriodicData,
-    previousWaterSupplyKpiData,
-    // Duration-scoped copies: the trend payloads may cover a widened 30-day window, which
-    // would silently change the village KPI tiles.
-    schemeRegularityPeriodicData: kpiSchemeRegularityPeriodicData,
-    waterQuantityPeriodicData: kpiWaterQuantityPeriodicData,
   })
   const { handleMapRegionClick, handleOverallPerformanceRowClick, handleStateHover } =
     useCentralDashboardNavigation({
@@ -653,20 +622,10 @@ export function CentralDashboard({
     shouldFetchSchemePerformanceAnalytics,
   })
 
-  const continuousSchemesCount = continuousSchemesData?.continuousSchemeCount ?? 0
-  const previousContinuousSchemesCount = previousContinuousSchemesData?.continuousSchemeCount ?? 0
-  const criticalSchemesCount = criticalSchemesData?.criticalSchemeCount ?? 0
   const visibleCoreMetrics = buildCentralDashboardKpiMetrics({
-    comparisonDays,
-    continuousSchemesCount,
-    criticalSchemesCount,
-    currentRegularityKpi,
-    currentWaterSupplyKpis,
+    ...kpis,
     isCentralLandingView,
     numberLocale: i18n.resolvedLanguage === 'hi' ? 'hi-IN' : 'en-IN',
-    previousContinuousSchemesCount,
-    previousRegularityKpi,
-    previousWaterSupplyKpis,
     t,
   })
   const inSingleTenantMode = isSingleTenantMode()
