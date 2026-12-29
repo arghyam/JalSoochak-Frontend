@@ -32,9 +32,9 @@ let mockUseQueriesData: Array<{ data: unknown }> = []
 const mockUsePumpOperatorDetailsQuery = jest.fn<(options: unknown) => { data: unknown }>(
   (_options: unknown) => ({ data: undefined })
 )
-const mockUseReadingComplianceQuery = jest.fn<
-  (options: unknown) => { data: unknown; isFetching?: boolean }
->((_options: unknown) => ({ data: undefined, isFetching: false }))
+const mockUseReadingComplianceQuery = jest.fn<(options: unknown) => Record<string, unknown>>(
+  (_options: unknown) => ({ data: undefined })
+)
 
 jest.mock('../tables', () => ({
   ReadingComplianceTable: (props: unknown) =>
@@ -106,8 +106,31 @@ const widgetFor = (readingCompliance: Partial<ReadingComplianceWidgetData> = {})
 const renderWidget = (readingCompliance: Partial<ReadingComplianceWidgetData> = {}) =>
   renderWithProviders(widgetFor(readingCompliance))
 
-const lastComplianceRows = () =>
-  (mockReadingComplianceTable.mock.calls.at(-1)?.[0] as { data: Array<{ name: string }> }).data
+/** What the readings hook returns once it has loaded these pages. */
+const loadedReadings = (...pages: unknown[][]) => ({
+  data: {
+    pages: pages.map((content) => ({
+      status: 200,
+      message: 'Pump operators retrieved',
+      data: { content },
+    })),
+  },
+})
+
+const reading = (time: string, confirmedReading: number) => ({
+  id: 4,
+  uuid: 'uuid-1',
+  name: 'Ajay Yadav',
+  schemeId: 3,
+  readingAt: `2026-03-17T${time}:10`,
+  lastSubmissionAt: `2026-03-17T${time}:10`,
+  confirmedReading,
+})
+
+const lastTableProps = () =>
+  mockReadingComplianceTable.mock.calls.at(-1)?.[0] as ReadingComplianceTableProps
+
+const lastComplianceRows = () => lastTableProps().data as Array<{ name: string }>
 
 describe('ReadingComplianceWidget', () => {
   beforeEach(() => {
@@ -116,7 +139,7 @@ describe('ReadingComplianceWidget', () => {
     mockUsePumpOperatorDetailsQuery.mockReset()
     mockUseReadingComplianceQuery.mockReset()
     mockUsePumpOperatorDetailsQuery.mockReturnValue({ data: undefined })
-    mockUseReadingComplianceQuery.mockReturnValue({ data: undefined, isFetching: false })
+    mockUseReadingComplianceQuery.mockReturnValue({ data: undefined })
   })
 
   it('draws the pump operator card beside the readings, in a row the layout owns', () => {
@@ -183,25 +206,19 @@ describe('ReadingComplianceWidget', () => {
   })
 
   it('passes tableDateFormat to reading compliance and formats village timestamps accordingly', () => {
-    mockUseReadingComplianceQuery.mockReturnValue({
-      data: {
-        status: 200,
-        message: 'Pump operators retrieved',
-        data: {
-          content: [
-            {
-              id: 4,
-              uuid: 'uuid-1',
-              name: 'Ajay Yadav',
-              schemeId: 3,
-              readingAt: '2026-03-17T15:06:10.896445',
-              lastSubmissionAt: '2026-03-17T15:06:10.896445',
-              confirmedReading: 104958.72,
-            },
-          ],
+    mockUseReadingComplianceQuery.mockReturnValue(
+      loadedReadings([
+        {
+          id: 4,
+          uuid: 'uuid-1',
+          name: 'Ajay Yadav',
+          schemeId: 3,
+          readingAt: '2026-03-17T15:06:10.896445',
+          lastSubmissionAt: '2026-03-17T15:06:10.896445',
+          confirmedReading: 104958.72,
         },
-      },
-    })
+      ])
+    )
 
     renderWidget({ tableDateFormat: 'MM/DD/YYYY' })
 
@@ -360,34 +377,28 @@ describe('ReadingComplianceWidget', () => {
   })
 
   it('renders all scheme submission rows from the reading compliance api', () => {
-    mockUseReadingComplianceQuery.mockReturnValue({
-      data: {
-        status: 200,
-        message: 'Pump operators retrieved',
-        data: {
-          content: [
-            {
-              id: 4,
-              uuid: 'uuid-1',
-              name: 'Ajay Yadav',
-              schemeId: 3,
-              readingAt: '2026-03-17T15:06:10.896445',
-              lastSubmissionAt: '2026-03-17T15:06:10.896445',
-              confirmedReading: 104958.72,
-            },
-            {
-              id: 4,
-              uuid: 'uuid-1',
-              name: 'Ajay Yadav',
-              schemeId: 3,
-              readingAt: '2026-03-17T15:06:20.896445',
-              lastSubmissionAt: '2026-03-17T15:06:20.896445',
-              confirmedReading: 104602.8,
-            },
-          ],
+    mockUseReadingComplianceQuery.mockReturnValue(
+      loadedReadings([
+        {
+          id: 4,
+          uuid: 'uuid-1',
+          name: 'Ajay Yadav',
+          schemeId: 3,
+          readingAt: '2026-03-17T15:06:10.896445',
+          lastSubmissionAt: '2026-03-17T15:06:10.896445',
+          confirmedReading: 104958.72,
         },
-      },
-    })
+        {
+          id: 4,
+          uuid: 'uuid-1',
+          name: 'Ajay Yadav',
+          schemeId: 3,
+          readingAt: '2026-03-17T15:06:20.896445',
+          lastSubmissionAt: '2026-03-17T15:06:20.896445',
+          confirmedReading: 104602.8,
+        },
+      ])
+    )
 
     renderWidget()
 
@@ -399,7 +410,6 @@ describe('ReadingComplianceWidget', () => {
       params: {
         tenant_code: 'as',
         scheme_id: 3,
-        page: 0,
         size: 50,
       },
       enabled: true,
@@ -448,26 +458,18 @@ describe('ReadingComplianceWidget', () => {
       const params = (options as { params?: { scheme_id?: number } | null }).params
 
       if (params?.scheme_id === 3) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  schemeId: 3,
-                  schemeName: 'Rural Water Supply 001',
-                  readingAt: '2026-03-17T15:06:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:06:10.896445',
-                  confirmedReading: 104958.72,
-                },
-              ],
-            },
+        return loadedReadings([
+          {
+            id: 4,
+            uuid: 'uuid-1',
+            name: 'Ajay Yadav',
+            schemeId: 3,
+            schemeName: 'Rural Water Supply 001',
+            readingAt: '2026-03-17T15:06:10.896445',
+            lastSubmissionAt: '2026-03-17T15:06:10.896445',
+            confirmedReading: 104958.72,
           },
-        }
+        ])
       }
 
       return { data: undefined }
@@ -509,31 +511,24 @@ describe('ReadingComplianceWidget', () => {
   })
 
   it('normalizes uppercase scheme labels in pump operator details', async () => {
-    mockUseReadingComplianceQuery.mockReturnValue({
-      data: {
-        status: 200,
-        message: 'Pump operators retrieved',
-        data: {
-          content: [
-            {
-              id: 6040,
-              uuid: 'uuid-sanjay',
-              name: 'Sanjay Das',
-              status: 'INACTIVE',
-              schemeId: 1461,
-              schemeName: 'BAMPARA PWSS',
-              reportingRatePercent: 9.09,
-              missingSubmissionCount: 10,
-              inactiveDays: 10,
-              readingAt: '2026-03-17T15:06:10.896445',
-              lastSubmissionAt: '2026-03-17T15:06:10.896445',
-              confirmedReading: 104958.72,
-            },
-          ],
+    mockUseReadingComplianceQuery.mockReturnValue(
+      loadedReadings([
+        {
+          id: 6040,
+          uuid: 'uuid-sanjay',
+          name: 'Sanjay Das',
+          status: 'INACTIVE',
+          schemeId: 1461,
+          schemeName: 'BAMPARA PWSS',
+          reportingRatePercent: 9.09,
+          missingSubmissionCount: 10,
+          inactiveDays: 10,
+          readingAt: '2026-03-17T15:06:10.896445',
+          lastSubmissionAt: '2026-03-17T15:06:10.896445',
+          confirmedReading: 104958.72,
         },
-      },
-      isFetching: false,
-    })
+      ])
+    )
 
     renderWidget({
       pumpOperator: secondVillagePumpOperatorDetails,
@@ -583,36 +578,28 @@ describe('ReadingComplianceWidget', () => {
       const params = (options as { params?: { scheme_id?: number } | null }).params
 
       if (params?.scheme_id === 3) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  schemeId: 3,
-                  schemeName: 'Rural Water Supply 001',
-                  readingAt: '2026-03-17T15:06:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:06:10.896445',
-                  confirmedReading: 104958.72,
-                },
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  schemeId: 3,
-                  schemeName: 'Rural Water Supply 001',
-                  readingAt: '2026-03-17T15:05:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:05:10.896445',
-                  confirmedReading: 104602.8,
-                },
-              ],
-            },
+        return loadedReadings([
+          {
+            id: 4,
+            uuid: 'uuid-1',
+            name: 'Ajay Yadav',
+            schemeId: 3,
+            schemeName: 'Rural Water Supply 001',
+            readingAt: '2026-03-17T15:06:10.896445',
+            lastSubmissionAt: '2026-03-17T15:06:10.896445',
+            confirmedReading: 104958.72,
           },
-        }
+          {
+            id: 4,
+            uuid: 'uuid-1',
+            name: 'Ajay Yadav',
+            schemeId: 3,
+            schemeName: 'Rural Water Supply 001',
+            readingAt: '2026-03-17T15:05:10.896445',
+            lastSubmissionAt: '2026-03-17T15:05:10.896445',
+            confirmedReading: 104602.8,
+          },
+        ])
       }
 
       return { data: undefined }
@@ -667,47 +654,31 @@ describe('ReadingComplianceWidget', () => {
       const params = (options as { params?: { scheme_id?: number } | null }).params
 
       if (params?.scheme_id === 3) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  schemeId: 3,
-                  readingAt: '2026-03-17T15:06:20.896445',
-                  lastSubmissionAt: '2026-03-17T15:06:20.896445',
-                  confirmedReading: 104602.8,
-                },
-              ],
-            },
+        return loadedReadings([
+          {
+            id: 4,
+            uuid: 'uuid-1',
+            name: 'Ajay Yadav',
+            schemeId: 3,
+            readingAt: '2026-03-17T15:06:20.896445',
+            lastSubmissionAt: '2026-03-17T15:06:20.896445',
+            confirmedReading: 104602.8,
           },
-        }
+        ])
       }
 
       if (params?.scheme_id === 9) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 7,
-                  uuid: 'uuid-7',
-                  name: 'Sanjay Roy',
-                  schemeId: 9,
-                  readingAt: '2026-03-17T15:06:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:06:10.896445',
-                  confirmedReading: 103985.13,
-                },
-              ],
-            },
+        return loadedReadings([
+          {
+            id: 7,
+            uuid: 'uuid-7',
+            name: 'Sanjay Roy',
+            schemeId: 9,
+            readingAt: '2026-03-17T15:06:10.896445',
+            lastSubmissionAt: '2026-03-17T15:06:10.896445',
+            confirmedReading: 103985.13,
           },
-        }
+        ])
       }
 
       return { data: undefined }
@@ -785,31 +756,23 @@ describe('ReadingComplianceWidget', () => {
       const params = (options as { params?: { scheme_id?: number } | null }).params
 
       if (params?.scheme_id === 3) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  email: 'ajay@example.com',
-                  phoneNumber: '910000000001',
-                  status: 'ACTIVE',
-                  schemeId: 3,
-                  schemeName: 'CORRAMORE PWSS (Point-III) 18294',
-                  reportingRatePercent: 77.5,
-                  missingSubmissionCount: 2,
-                  readingAt: '2026-03-17T15:06:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:06:10.896445',
-                  confirmedReading: 104958.72,
-                },
-              ],
-            },
+        return loadedReadings([
+          {
+            id: 4,
+            uuid: 'uuid-1',
+            name: 'Ajay Yadav',
+            email: 'ajay@example.com',
+            phoneNumber: '910000000001',
+            status: 'ACTIVE',
+            schemeId: 3,
+            schemeName: 'CORRAMORE PWSS (Point-III) 18294',
+            reportingRatePercent: 77.5,
+            missingSubmissionCount: 2,
+            readingAt: '2026-03-17T15:06:10.896445',
+            lastSubmissionAt: '2026-03-17T15:06:10.896445',
+            confirmedReading: 104958.72,
           },
-        }
+        ])
       }
 
       return { data: undefined }
@@ -822,7 +785,6 @@ describe('ReadingComplianceWidget', () => {
       params: {
         tenant_code: 'as',
         scheme_id: 3,
-        page: 0,
         size: 50,
       },
       enabled: true,
@@ -888,51 +850,35 @@ describe('ReadingComplianceWidget', () => {
       const params = (options as { params?: { scheme_id?: number } | null }).params
 
       if (params?.scheme_id === 3) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  schemeId: 3,
-                  schemeName: 'CORRAMORE PWSS (Point-III) 18294',
-                  reportingRatePercent: 88,
-                  lastSubmissionAt: '2024-02-11T13:00:00Z',
-                  readingAt: '2024-02-11T13:00:00Z',
-                  confirmedReading: 100,
-                },
-              ],
-            },
+        return loadedReadings([
+          {
+            id: 4,
+            uuid: 'uuid-1',
+            name: 'Ajay Yadav',
+            schemeId: 3,
+            schemeName: 'CORRAMORE PWSS (Point-III) 18294',
+            reportingRatePercent: 88,
+            lastSubmissionAt: '2024-02-11T13:00:00Z',
+            readingAt: '2024-02-11T13:00:00Z',
+            confirmedReading: 100,
           },
-        }
+        ])
       }
 
       if (params?.scheme_id === 8) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  schemeId: 8,
-                  schemeName: 'GELABIL PWSS',
-                  reportingRatePercent: 91,
-                  lastSubmissionAt: '2024-02-12T13:00:00Z',
-                  readingAt: '2024-02-12T13:00:00Z',
-                  confirmedReading: 101,
-                },
-              ],
-            },
+        return loadedReadings([
+          {
+            id: 4,
+            uuid: 'uuid-1',
+            name: 'Ajay Yadav',
+            schemeId: 8,
+            schemeName: 'GELABIL PWSS',
+            reportingRatePercent: 91,
+            lastSubmissionAt: '2024-02-12T13:00:00Z',
+            readingAt: '2024-02-12T13:00:00Z',
+            confirmedReading: 101,
           },
-        }
+        ])
       }
 
       return { data: undefined }
@@ -960,41 +906,35 @@ describe('ReadingComplianceWidget', () => {
   })
 
   it('shows missing submission count from the reading compliance api when missed submission dates are returned', () => {
-    mockUseReadingComplianceQuery.mockReturnValue({
-      data: {
-        status: 200,
-        message: 'Pump operators retrieved',
-        data: {
-          content: [
-            {
-              id: 4,
-              uuid: 'uuid-1',
-              name: 'Ajay Yadav',
-              email: 'ajay@example.com',
-              phoneNumber: '910000000001',
-              status: 'ACTIVE',
-              schemeId: 3,
-              schemeName: 'Rural Water Supply 001',
-              lastSubmissionAt: '2024-02-11T13:00:00Z',
-              reportingRatePercent: 77.5,
-              missedSubmissionDays: [
-                '2026-02-25',
-                '2026-03-11',
-                '2026-03-12',
-                '2026-03-13',
-                '2026-03-14',
-                '2026-03-15',
-                '2026-03-16',
-                '2026-03-18',
-                '2026-03-19',
-              ],
-              inactiveDays: 0,
-              confirmedReading: 100,
-            },
+    mockUseReadingComplianceQuery.mockReturnValue(
+      loadedReadings([
+        {
+          id: 4,
+          uuid: 'uuid-1',
+          name: 'Ajay Yadav',
+          email: 'ajay@example.com',
+          phoneNumber: '910000000001',
+          status: 'ACTIVE',
+          schemeId: 3,
+          schemeName: 'Rural Water Supply 001',
+          lastSubmissionAt: '2024-02-11T13:00:00Z',
+          reportingRatePercent: 77.5,
+          missedSubmissionDays: [
+            '2026-02-25',
+            '2026-03-11',
+            '2026-03-12',
+            '2026-03-13',
+            '2026-03-14',
+            '2026-03-15',
+            '2026-03-16',
+            '2026-03-18',
+            '2026-03-19',
           ],
+          inactiveDays: 0,
+          confirmedReading: 100,
         },
-      },
-    })
+      ])
+    )
 
     renderWidget()
 
@@ -1024,42 +964,34 @@ describe('ReadingComplianceWidget', () => {
       const params = (options as { params?: { scheme_id?: number } | null }).params
 
       if (params?.scheme_id === 4500) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 6040,
-                  uuid: 'uuid-sanjay',
-                  name: 'Sanjay Das',
-                  status: 'INACTIVE',
-                  schemeId: 4500,
-                  schemeName: 'CHARBARI STATION WEST PWSS',
-                  reportingRatePercent: 14.29,
-                  missingSubmissionCount: 6,
-                  readingAt: '2026-03-17T15:06:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:06:10.896445',
-                  confirmedReading: 104958.72,
-                },
-                {
-                  id: 6040,
-                  uuid: 'uuid-sanjay',
-                  name: 'Sanjay Das',
-                  status: 'INACTIVE',
-                  schemeId: 4500,
-                  schemeName: 'CHARBARI STATION WEST PWSS',
-                  reportingRatePercent: 14.29,
-                  missingSubmissionCount: 6,
-                  readingAt: '2026-03-17T15:05:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:05:10.896445',
-                  confirmedReading: 101419.13,
-                },
-              ],
-            },
+        return loadedReadings([
+          {
+            id: 6040,
+            uuid: 'uuid-sanjay',
+            name: 'Sanjay Das',
+            status: 'INACTIVE',
+            schemeId: 4500,
+            schemeName: 'CHARBARI STATION WEST PWSS',
+            reportingRatePercent: 14.29,
+            missingSubmissionCount: 6,
+            readingAt: '2026-03-17T15:06:10.896445',
+            lastSubmissionAt: '2026-03-17T15:06:10.896445',
+            confirmedReading: 104958.72,
           },
-        }
+          {
+            id: 6040,
+            uuid: 'uuid-sanjay',
+            name: 'Sanjay Das',
+            status: 'INACTIVE',
+            schemeId: 4500,
+            schemeName: 'CHARBARI STATION WEST PWSS',
+            reportingRatePercent: 14.29,
+            missingSubmissionCount: 6,
+            readingAt: '2026-03-17T15:05:10.896445',
+            lastSubmissionAt: '2026-03-17T15:05:10.896445',
+            confirmedReading: 101419.13,
+          },
+        ])
       }
 
       return { data: undefined }
@@ -1115,85 +1047,6 @@ describe('ReadingComplianceWidget', () => {
     ])
   })
 
-  it('loads the next scheme compliance page when the table reaches the bottom', () => {
-    const firstPageResponse = {
-      status: 200,
-      message: 'Pump operators retrieved',
-      data: {
-        content: Array.from({ length: 50 }, (_, index) => ({
-          id: 4,
-          uuid: 'uuid-1',
-          name: 'Ajay Yadav',
-          schemeId: 3,
-          schemeName: 'Rural Water Supply 001',
-          readingAt: `2026-03-17T15:${String(59 - index).padStart(2, '0')}:10.896445`,
-          lastSubmissionAt: `2026-03-17T15:${String(59 - index).padStart(2, '0')}:10.896445`,
-          confirmedReading: 104958.72 - index,
-        })),
-        totalPages: 2,
-        number: 0,
-      },
-    }
-    const secondPageResponse = {
-      status: 200,
-      message: 'Pump operators retrieved',
-      data: {
-        content: [
-          {
-            id: 4,
-            uuid: 'uuid-1',
-            name: 'Ajay Yadav',
-            schemeId: 3,
-            schemeName: 'Rural Water Supply 001',
-            readingAt: '2026-03-17T15:04:10.896445',
-            lastSubmissionAt: '2026-03-17T15:04:10.896445',
-            confirmedReading: 104500.12,
-          },
-        ],
-        totalPages: 2,
-        number: 1,
-      },
-    }
-
-    mockUseReadingComplianceQuery.mockImplementation((options) => {
-      const params = (options as { params?: { page?: number } | null }).params
-
-      if (params?.page === 1) {
-        return {
-          data: secondPageResponse,
-          isFetching: false,
-        }
-      }
-
-      return {
-        data: firstPageResponse,
-        isFetching: false,
-      }
-    })
-
-    renderWidget()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Load more compliance' }))
-
-    expect(mockUseReadingComplianceQuery).toHaveBeenCalledWith({
-      params: {
-        tenant_code: 'as',
-        scheme_id: 3,
-        startDate: undefined,
-        endDate: undefined,
-        page: 1,
-        size: 50,
-      },
-      enabled: true,
-    })
-
-    const complianceProps = mockReadingComplianceTable.mock.calls.at(-1)?.[0] as {
-      data: Array<{ readingAt: string }>
-    }
-    expect(complianceProps.data).toHaveLength(51)
-    expect(complianceProps.data.at(-1)?.readingAt).toBe('2026-03-17T15:04:10.896445')
-  })
-
   it('passes fillHeight to reading compliance so the empty state stays centered', () => {
     renderWidget({ tenantCode: undefined, schemeId: undefined, schemeIds: [] })
 
@@ -1204,102 +1057,36 @@ describe('ReadingComplianceWidget', () => {
     expect(complianceProps.fillHeight).toBe(true)
   })
 
-  it('uses pagination metadata instead of only content length to continue loading pages', () => {
-    mockUseReadingComplianceQuery.mockImplementation((options) => {
-      const params = (options as { params?: { page?: number } | null }).params
-
-      if (params?.page === 1) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  schemeId: 3,
-                  schemeName: 'Rural Water Supply 001',
-                  readingAt: '2026-03-17T15:04:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:04:10.896445',
-                  confirmedReading: 104500.12,
-                },
-              ],
-              totalPages: 3,
-              number: 1,
-            },
-          },
-          isFetching: false,
-        }
-      }
-
-      if (params?.page === 2) {
-        return {
-          data: {
-            status: 200,
-            message: 'Pump operators retrieved',
-            data: {
-              content: [
-                {
-                  id: 4,
-                  uuid: 'uuid-1',
-                  name: 'Ajay Yadav',
-                  schemeId: 3,
-                  schemeName: 'Rural Water Supply 001',
-                  readingAt: '2026-03-17T15:03:10.896445',
-                  lastSubmissionAt: '2026-03-17T15:03:10.896445',
-                  confirmedReading: 104400.12,
-                },
-              ],
-              totalPages: 3,
-              number: 2,
-            },
-          },
-          isFetching: false,
-        }
-      }
-
-      return {
-        data: {
-          status: 200,
-          message: 'Pump operators retrieved',
-          data: {
-            content: [
-              {
-                id: 4,
-                uuid: 'uuid-1',
-                name: 'Ajay Yadav',
-                schemeId: 3,
-                schemeName: 'Rural Water Supply 001',
-                readingAt: '2026-03-17T15:06:10.896445',
-                lastSubmissionAt: '2026-03-17T15:06:10.896445',
-                confirmedReading: 104958.72,
-              },
-            ],
-            totalPages: 3,
-            number: 0,
-          },
-        },
-        isFetching: false,
-      }
+  it('lists every loaded page in order and loads the next one at the end of the list', () => {
+    const fetchNextPage = jest.fn()
+    mockUseReadingComplianceQuery.mockReturnValue({
+      // The first page repeats a reading, which is listed once.
+      ...loadedReadings([reading('15:06', 300), reading('15:06', 300)], [reading('15:05', 200)]),
+      hasNextPage: true,
+      fetchNextPage,
     })
 
     renderWidget()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Load more compliance' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Load more compliance' }))
+    const rows = lastTableProps().data as Array<{ readingValue: string }>
+    expect(rows.map((row) => row.readingValue)).toEqual(['300', '200'])
 
-    expect(mockUseReadingComplianceQuery).toHaveBeenCalledWith({
-      params: {
-        tenant_code: 'as',
-        scheme_id: 3,
-        startDate: undefined,
-        endDate: undefined,
-        page: 2,
-        size: 50,
-      },
-      enabled: true,
+    fireEvent.click(screen.getByRole('button', { name: 'Load more compliance' }))
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+
+  it.each<[string, Record<string, unknown>]>([
+    ['the last page is loaded', { hasNextPage: false }],
+    ['readings are being fetched', { hasNextPage: true, isFetching: true }],
+    ['the next page failed', { hasNextPage: true, isFetchNextPageError: true }],
+  ])('does not load more at the end of the list when %s', (_case, state) => {
+    mockUseReadingComplianceQuery.mockReturnValue({
+      ...loadedReadings([reading('15:06', 300)]),
+      ...state,
     })
+
+    renderWidget()
+
+    expect(lastTableProps().onReachEnd).toBeUndefined()
   })
 })

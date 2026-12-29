@@ -207,7 +207,8 @@ export const dashboardQueryKeys = {
       params?.startDate,
       params?.endDate,
     ] as const,
-  readingCompliance: (params: ReadingComplianceQueryParams | null) =>
+  // One infinite query holds every page, so the page number is not part of the key.
+  readingCompliance: (params: Omit<ReadingComplianceQueryParams, 'page'> | null) =>
     [
       'dashboard',
       'pump-operator',
@@ -217,7 +218,6 @@ export const dashboardQueryKeys = {
       params?.pump_operator_id,
       params?.startDate,
       params?.endDate,
-      params?.page,
       params?.size,
     ] as const,
   submissionStatus: (params: SubmissionStatusQueryParams | null) =>

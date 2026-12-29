@@ -5,6 +5,7 @@
 import type {
   PumpOperatorsBySchemeItem,
   ReadingComplianceItem,
+  ReadingComplianceResponse,
   VillagePumpOperatorDetails,
 } from '../../types'
 import { formatIsoDateForDisplay, normalizeDateFormat } from '@/shared/utils/date-format'
@@ -335,18 +336,33 @@ export const mapPumpOperatorDetailsToVillageDetails = (
   }
 }
 
-export const getReadingComplianceItemKey = (
-  item: ReadingComplianceItem,
-  index: number,
-  pageIndex?: number
-) =>
+const getReadingComplianceItemKey = (item: ReadingComplianceItem, pageIndex: number) =>
   [
     item.schemeId ?? 'scheme',
     item.id,
     item.readingAt ?? item.lastSubmissionAt ?? 'no-timestamp',
     item.confirmedReading ?? 'no-reading',
-    pageIndex ?? index,
+    pageIndex,
   ].join('-')
+
+/** The loaded pages as one list, without the readings a page repeats. */
+export const flattenReadingCompliancePages = (
+  pages: ReadingComplianceResponse[]
+): ReadingComplianceItem[] => {
+  const seenKeys = new Set<string>()
+
+  return pages.flatMap((page, pageIndex) =>
+    page.data.content.filter((item) => {
+      const itemKey = getReadingComplianceItemKey(item, pageIndex)
+      if (seenKeys.has(itemKey)) {
+        return false
+      }
+
+      seenKeys.add(itemKey)
+      return true
+    })
+  )
+}
 
 export const isMissingDisplayValue = (value?: string | null) => {
   const normalized = value?.trim().toLowerCase()

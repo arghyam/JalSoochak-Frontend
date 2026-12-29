@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import {
   Avatar,
@@ -16,13 +16,9 @@ import {
 } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import { LuArrowLeft, LuArrowRight, LuChevronDown } from 'react-icons/lu'
-import { ChartEmptyState, ChartInfoTooltip } from '@/shared/components/common'
+import { ChartEmptyState, ChartInfoTooltip, LoadingSpinner } from '@/shared/components/common'
 import { buildDashboardGlossary } from '../../utils/dashboard-glossary'
-import type {
-  ReadingComplianceData,
-  ReadingComplianceItem,
-  VillagePumpOperatorDetails,
-} from '../../types'
+import type { ReadingComplianceData, VillagePumpOperatorDetails } from '../../types'
 import { dashboardApi } from '../../services/api/dashboard-api'
 import { dashboardQueryKeys } from '../../services/query/dashboard-query-keys'
 import { usePumpOperatorDetailsQuery } from '../../services/query/use-pump-operator-details-query'
@@ -31,12 +27,12 @@ import { ReadingComplianceTable } from '../tables'
 import { toCapitalizedWords } from '../../utils/format-location-label'
 import type { ReadingComplianceWidgetData } from './dashboard-widget-props'
 import {
+  flattenReadingCompliancePages,
   formatContactValue,
   formatOperatorStatus,
   formatReadingComplianceTimestamp,
   getOperatorMappingKey,
   getReadingAtValue,
-  getReadingComplianceItemKey,
   getReadingComplianceTimestampValue,
   isMissingDisplayValue,
   isSameOperator,
@@ -44,6 +40,7 @@ import {
   mapPumpOperatorSummaryToVillageDetails,
   mapReadingComplianceItemToVillageDetails,
 } from './reading-compliance-mappers'
+import { WidgetLoadError } from './widget-load-error'
 
 const READING_COMPLIANCE_PAGE_SIZE = 50
 
@@ -79,10 +76,6 @@ function ReadingComplianceCards({
   const { t } = useTranslation('dashboard')
   const glossary = useMemo(() => buildDashboardGlossary(t), [t])
   const [pumpOperatorPage, setPumpOperatorPage] = useState(1)
-  const [readingCompliancePage, setReadingCompliancePage] = useState(0)
-  const [loadedReadingCompliancePages, setLoadedReadingCompliancePages] = useState<
-    Record<number, ReadingComplianceItem[]>
-  >({})
   const [selectedSchemeId, setSelectedSchemeId] = useState<number | undefined>(allSchemeIds[0])
 
   // Fetch pump operators for every scheme in parallel
@@ -97,6 +90,10 @@ function ReadingComplianceCards({
       retry: false,
     })),
   })
+
+  const selectedSchemeQuery = schemeQueries.find(
+    (_query, index) => allSchemeIds[index] === selectedSchemeId
+  )
 
   const allPumpOperatorsByScheme = useMemo(
     () => schemeQueries.filter((q) => q.data != null).flatMap((q) => q.data!.data),
@@ -157,18 +154,6 @@ function ReadingComplianceCards({
   const activePumpOperatorUuid = activePumpOperator.uuid
   const activePumpOperatorSchemeId = activePumpOperator.schemeId
 
-  // Reset all paging when the selected scheme changes
-  const prevSelectedSchemeRef = useRef(selectedSchemeId)
-  useEffect(() => {
-    if (prevSelectedSchemeRef.current !== selectedSchemeId) {
-      prevSelectedSchemeRef.current = selectedSchemeId
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPumpOperatorPage(1)
-      setReadingCompliancePage(0)
-      setLoadedReadingCompliancePages({})
-    }
-  }, [selectedSchemeId])
-
   const activePumpOperatorDetailsParams = useMemo(
     () =>
       tenantCode &&
@@ -196,91 +181,24 @@ function ReadingComplianceCards({
             scheme_id: selectedSchemeId,
             startDate,
             endDate,
-            page: readingCompliancePage,
             size: READING_COMPLIANCE_PAGE_SIZE,
           }
         : null,
-    [selectedSchemeId, endDate, readingCompliancePage, startDate, tenantCode]
+    [selectedSchemeId, endDate, startDate, tenantCode]
   )
 
   const { data: pumpOperatorDetailsApiData } = usePumpOperatorDetailsQuery({
     params: activePumpOperatorDetailsParams,
     enabled: Boolean(activePumpOperatorDetailsParams),
   })
-  const { data: readingComplianceApiData, isFetching: isReadingComplianceFetching } =
-    useReadingComplianceQuery({
-      params: readingComplianceParams,
-      enabled: Boolean(readingComplianceParams),
-    })
-
-  const currentPageItems = useMemo(
-    () => readingComplianceApiData?.data.content ?? [],
-    [readingComplianceApiData?.data.content]
+  const readingsQuery = useReadingComplianceQuery({
+    params: readingComplianceParams,
+    enabled: Boolean(readingComplianceParams),
+  })
+  const readingComplianceItems = useMemo(
+    () => flattenReadingCompliancePages(readingsQuery.data?.pages ?? []),
+    [readingsQuery.data?.pages]
   )
-  const currentResponsePage = readingComplianceApiData?.data.number ?? readingCompliancePage
-  const currentPageSignature = useMemo(
-    () =>
-      currentPageItems
-        .map((item, index) => getReadingComplianceItemKey(item, index, currentResponsePage))
-        .join('|'),
-    [currentPageItems, currentResponsePage]
-  )
-
-  useEffect(() => {
-    // Snapshots fetched pages into local state so older history remains
-    // available while newer pages are loading (infinite scroll accumulation).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoadedReadingCompliancePages((currentPages) => {
-      const existingPageItems = currentPages[currentResponsePage] ?? []
-      const existingPageSignature = existingPageItems
-        .map((item, index) => getReadingComplianceItemKey(item, index, currentResponsePage))
-        .join('|')
-
-      if (existingPageSignature === currentPageSignature) {
-        return currentPages
-      }
-
-      return {
-        ...currentPages,
-        [currentResponsePage]: currentPageItems,
-      }
-    })
-  }, [currentPageItems, currentPageSignature, currentResponsePage])
-
-  const readingComplianceItems = useMemo(() => {
-    if (!readingComplianceParams) {
-      return []
-    }
-
-    const mergedItems: ReadingComplianceItem[] = []
-    const existingKeys = new Set<string>()
-
-    const loadedPageNumbers = Object.keys(loadedReadingCompliancePages)
-      .map((pageNumber) => Number(pageNumber))
-      .filter((pageNumber) => Number.isFinite(pageNumber))
-      .sort((left, right) => left - right)
-
-    for (const pageIndex of loadedPageNumbers) {
-      const pageItems = loadedReadingCompliancePages[pageIndex] ?? []
-
-      pageItems.forEach((item, index) => {
-        const itemKey = getReadingComplianceItemKey(item, index, pageIndex)
-
-        if (!existingKeys.has(itemKey)) {
-          existingKeys.add(itemKey)
-          mergedItems.push(item)
-        }
-      })
-    }
-
-    return mergedItems
-  }, [loadedReadingCompliancePages, readingComplianceParams])
-
-  const totalPages = readingComplianceApiData?.data.totalPages
-  const hasMoreReadingCompliancePages =
-    typeof totalPages === 'number'
-      ? currentResponsePage + 1 < totalPages
-      : currentPageItems.length === READING_COMPLIANCE_PAGE_SIZE
 
   const resolvedActivePumpOperator = useMemo(() => {
     const detailsPayload = pumpOperatorDetailsApiData?.data
@@ -390,17 +308,14 @@ function ReadingComplianceCards({
     [readingComplianceRows]
   )
 
-  const handleReachReadingComplianceEnd = () => {
-    if (!hasMoreReadingCompliancePages || isReadingComplianceFetching) {
-      return
-    }
+  // After a failed page the footer's Retry takes over, so scrolling does not repeat the failure.
+  const canLoadMoreReadings =
+    hasMeaningfulReadingComplianceRows &&
+    readingsQuery.hasNextPage &&
+    !readingsQuery.isFetching &&
+    !readingsQuery.isFetchNextPageError
+  const loadMoreReadings = () => void readingsQuery.fetchNextPage()
 
-    if ((readingComplianceApiData?.data.content ?? []).length === 0) {
-      return
-    }
-
-    setReadingCompliancePage((currentPage) => currentPage + 1)
-  }
   const visiblePageNumbers = useMemo(() => {
     if (totalPumpOperatorPages <= 3) {
       return Array.from({ length: totalPumpOperatorPages }, (_, index) => index + 1)
@@ -420,6 +335,38 @@ function ReadingComplianceCards({
   const activeSchemeLabel =
     schemeOptions.find((opt) => opt.value === selectedSchemeId)?.label ??
     (selectedSchemeId != null ? `Scheme ${selectedSchemeId}` : '')
+
+  const handleSchemeChange = (schemeId: number) => {
+    if (schemeId === selectedSchemeId) {
+      return
+    }
+
+    setSelectedSchemeId(schemeId)
+    setPumpOperatorPage(1)
+  }
+
+  let operatorPlaceholder: ReactNode = null
+  if (selectedSchemeQuery?.isLoading) {
+    operatorPlaceholder = <LoadingSpinner />
+  } else if (selectedSchemeQuery?.isLoadingError) {
+    operatorPlaceholder = <WidgetLoadError onRetry={() => void selectedSchemeQuery.refetch()} />
+  } else if (isPumpOperatorDetailsEmpty) {
+    operatorPlaceholder = <ChartEmptyState minHeight="100%" />
+  }
+
+  let readingsPlaceholder: ReactNode = null
+  if (readingsQuery.isLoading) {
+    readingsPlaceholder = <LoadingSpinner />
+  } else if (readingsQuery.isLoadingError) {
+    readingsPlaceholder = <WidgetLoadError onRetry={() => void readingsQuery.refetch()} />
+  }
+
+  let readingsFooter: ReactNode = null
+  if (readingsQuery.isFetchingNextPage) {
+    readingsFooter = <LoadingSpinner />
+  } else if (readingsQuery.isFetchNextPageError) {
+    readingsFooter = <WidgetLoadError onRetry={loadMoreReadings} />
+  }
 
   const schemeDropdown =
     allSchemeIds.length > 1 ? (
@@ -450,7 +397,7 @@ function ReadingComplianceCards({
           {schemeOptions.map((option) => (
             <MenuItem
               key={option.value}
-              onClick={() => setSelectedSchemeId(option.value)}
+              onClick={() => handleSchemeChange(option.value)}
               fontSize="16px"
               bg="white"
               color="neutral.900"
@@ -482,10 +429,10 @@ function ReadingComplianceCards({
               })}
             />
           </Flex>
-          {isPumpOperatorDetailsEmpty ? (
-            <Box flex={1} minH={0} display="flex">
-              <ChartEmptyState minHeight="100%" />
-            </Box>
+          {operatorPlaceholder ? (
+            <Flex flex={1} minH={0} align="center" justify="center">
+              {operatorPlaceholder}
+            </Flex>
           ) : (
             <Box>
               <Flex align="center" gap={3} mb={6}>
@@ -647,7 +594,7 @@ function ReadingComplianceCards({
               </Grid>
             </Box>
           )}
-          {!isPumpOperatorDetailsEmpty && totalPumpOperatorPages > 1 ? (
+          {!operatorPlaceholder && totalPumpOperatorPages > 1 ? (
             <Flex
               mt={{ base: 4, md: 'auto' }}
               pt={{ base: 4, md: 6 }}
@@ -731,15 +678,16 @@ function ReadingComplianceCards({
       </Box>
       <Box {...CARD_STYLE}>
         <ReadingComplianceTable
-          key={activePumpOperatorKey}
+          // Another scheme or date range is another list: start it from the top.
+          key={`${selectedSchemeId}:${startDate}:${endDate}`}
           data={hasMeaningfulReadingComplianceRows ? readingComplianceRows : []}
           dateFormat={tableDateFormat}
           showVillageColumn={false}
           scrollAreaMaxH="320px"
           fillHeight
-          onReachEnd={
-            hasMeaningfulReadingComplianceRows ? handleReachReadingComplianceEnd : undefined
-          }
+          onReachEnd={canLoadMoreReadings ? loadMoreReadings : undefined}
+          placeholder={readingsPlaceholder}
+          footer={readingsFooter}
           title={t('outageAndSubmissionCharts.titles.readingCompliance', {
             defaultValue: 'Reading Compliance',
           })}
@@ -772,8 +720,8 @@ export function ReadingComplianceSection({
         : pumpOperator.schemeId != null
           ? [pumpOperator.schemeId]
           : []
-  // Another tenant or set of schemes starts afresh: the picked scheme, the operator page and the
-  // loaded readings all belong to the old one.
+  // Another tenant or set of schemes starts afresh: the picked scheme and the operator page belong
+  // to the old one.
   const scopeKey = `${tenantCode ?? 'no-tenant'}:${[...effectiveSchemeIds].sort().join(',')}`
 
   return (
