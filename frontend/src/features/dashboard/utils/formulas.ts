@@ -22,6 +22,7 @@ import {
 import { slugify, toCapitalizedWords } from './format-location-label'
 import { sortSchemeStatusCounts } from '@/shared/constants/scheme-status'
 import type { SchemeStatusCount } from '@/shared/constants/scheme-status'
+import { countInclusiveDays } from '@/shared/utils/date-format'
 
 const DEFAULT_DAYS_IN_RANGE = 30
 const MILLION_LITERS = 1_000_000
@@ -73,12 +74,10 @@ export const resolveDaysInRange = (
     return daysInRange
   }
 
-  const start = parseIsoDate(startDate)
-  const end = parseIsoDate(endDate)
-  if (start && end) {
-    const diff = Math.floor((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1
-    if (diff > 0) {
-      return diff
+  if (startDate && endDate && parseIsoDate(startDate) && parseIsoDate(endDate)) {
+    const inclusiveDays = countInclusiveDays(startDate, endDate)
+    if (inclusiveDays > 0) {
+      return inclusiveDays
     }
   }
 
