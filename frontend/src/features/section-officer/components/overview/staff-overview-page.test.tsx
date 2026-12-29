@@ -97,7 +97,7 @@ const mockSchemesCountData = {
 }
 
 const mockDashboardStatsData = {
-  totalWaterSupplied: 1250,
+  quantityMld: 1.25,
   totalAnomalyCount: 15,
   totalEscalationCount: 3,
 }
@@ -315,14 +315,14 @@ describe('StaffOverviewPage', () => {
     )
     renderWithProviders(<StaffOverviewPage />)
 
-    expect(screen.getByText('1250')).toBeDefined()
+    expect(screen.getByText('1.25')).toBeDefined()
     expect(screen.queryByText('N/A')).toBeNull()
   })
 
   it('shows a real zero as 0', () => {
     mockHooks.useDashboardStatsQuery.mockReturnValue(
       createMockQueryResult(
-        { totalWaterSupplied: 0, totalAnomalyCount: 0, totalEscalationCount: 0 },
+        { quantityMld: 0, totalAnomalyCount: 0, totalEscalationCount: 0 },
         false,
         false
       ) as unknown as ReturnType<typeof useDashboardStatsQuery>
@@ -339,7 +339,7 @@ describe('StaffOverviewPage', () => {
       expect(screen.getByText('42')).toBeDefined() // schemeCount
     })
 
-    expect(screen.getByText('1250')).toBeDefined() // totalWaterSupplied
+    expect(screen.getByLabelText('Quantity Supplied (MLD): 1.25')).toBeDefined()
     expect(screen.getByText('15')).toBeDefined() // totalAnomalyCount
     expect(screen.getByText('3')).toBeDefined() // totalEscalationCount
   })

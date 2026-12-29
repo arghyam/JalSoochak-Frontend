@@ -162,6 +162,43 @@ describe('overviewApi.getSchemesCount', () => {
   })
 })
 
+describe('overviewApi.getDashboardStats', () => {
+  const mockTotalWaterSupplied = (totalWaterSupplied: number) => {
+    ;(apiClient.get as jest.MockedFunction<typeof apiClient.get>).mockResolvedValue({
+      data: {
+        data: { totalEscalationCount: 3, totalAnomalyCount: 15, totalWaterSupplied },
+      },
+    })
+  }
+
+  it('converts the litres total to average MLD over the inclusive date range', async () => {
+    mockTotalWaterSupplied(90_000_000)
+
+    const result = await overviewApi.getDashboardStats('2026-01-01', '2026-01-30')
+
+    expect(apiClient.get).toHaveBeenCalledWith('/api/v1/analytics/officer/dashboard', {
+      params: { start_date: '2026-01-01', end_date: '2026-01-30' },
+    })
+    expect(result).toEqual({ totalEscalationCount: 3, totalAnomalyCount: 15, quantityMld: 3 })
+  })
+
+  it('counts a single-day range as one day', async () => {
+    mockTotalWaterSupplied(250_000)
+
+    const result = await overviewApi.getDashboardStats('2026-01-01', '2026-01-01')
+
+    expect(result.quantityMld).toBe(0.25)
+  })
+
+  it('returns 0 MLD when no water was supplied', async () => {
+    mockTotalWaterSupplied(0)
+
+    const result = await overviewApi.getDashboardStats('2026-01-01', '2026-01-30')
+
+    expect(result.quantityMld).toBe(0)
+  })
+})
+
 describe('overviewApi.getOutageReasons', () => {
   it('calls the correct endpoint and returns mapped pie and histogram data', async () => {
     ;(apiClient.get as jest.MockedFunction<typeof apiClient.get>).mockResolvedValue({

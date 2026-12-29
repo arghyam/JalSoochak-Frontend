@@ -1,7 +1,9 @@
 import { apiClient } from '@/shared/lib/axios'
 import type { WaterSupplyOutageData, EntityPerformance } from '@/features/dashboard/types'
+import { calculateQuantityMld, resolveDaysInRange } from '@/features/dashboard/utils/formulas'
 import type {
   SchemesCountResponse,
+  DashboardStats,
   DashboardStatsResponse,
   OutageReasonsResponse,
   NonSubmissionReasonsResponse,
@@ -100,15 +102,20 @@ export const overviewApi = {
   // bearer token now, because trusting them from the caller let any signed-in user read another
   // officer's totals, in any tenant. The values sent here were always the logged-in user's own,
   // so what the screen shows is unchanged.
-  getDashboardStats: async (
-    startDate: string,
-    endDate: string
-  ): Promise<DashboardStatsResponse> => {
+  getDashboardStats: async (startDate: string, endDate: string): Promise<DashboardStats> => {
     const response = await apiClient.get<ApiEnvelope<DashboardStatsResponse>>(
       '/api/v1/analytics/officer/dashboard',
       { params: { start_date: startDate, end_date: endDate } }
     )
-    return response.data.data
+    const { totalEscalationCount, totalAnomalyCount, totalWaterSupplied } = response.data.data
+    return {
+      totalEscalationCount,
+      totalAnomalyCount,
+      quantityMld: calculateQuantityMld(
+        totalWaterSupplied,
+        resolveDaysInRange(undefined, startDate, endDate)
+      ),
+    }
   },
 
   getOutageReasons: async (

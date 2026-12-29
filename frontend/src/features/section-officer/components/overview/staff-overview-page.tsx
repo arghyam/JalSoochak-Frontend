@@ -102,7 +102,7 @@ export function StaffOverviewPage() {
     },
     {
       title: t('pages.overview.stats.quantityMld'),
-      value: dashboardStatsData?.totalWaterSupplied ?? dashboardStatsPlaceholder,
+      value: dashboardStatsData?.quantityMld ?? dashboardStatsPlaceholder,
       icon: MdOutlineWaterDrop,
       iconBg: '#F1EEFF',
       iconColor: '#584C93',

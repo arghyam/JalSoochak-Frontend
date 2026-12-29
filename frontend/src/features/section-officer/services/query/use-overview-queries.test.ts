@@ -271,7 +271,7 @@ describe('useDashboardStatsQuery', () => {
     ;(
       overviewApi.getDashboardStats as jest.MockedFunction<typeof overviewApi.getDashboardStats>
     ).mockResolvedValue({
-      totalWaterSupplied: 100,
+      quantityMld: 1.25,
       totalAnomalyCount: 5,
       totalEscalationCount: 2,
     })
@@ -286,7 +286,7 @@ describe('useDashboardStatsQuery', () => {
     // The call is typed to two arguments now, so sending an id again would not compile.
     expect(overviewApi.getDashboardStats).toHaveBeenCalledWith('2026-01-01', '2026-01-31')
     expect(result.current.data).toEqual({
-      totalWaterSupplied: 100,
+      quantityMld: 1.25,
       totalAnomalyCount: 5,
       totalEscalationCount: 2,
     })
