@@ -8,7 +8,6 @@ import {
   type MutableRefObject,
   type RefObject,
 } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Box,
@@ -96,7 +95,6 @@ function getVerifyOtpErrorKey(error: unknown): string {
 }
 
 export function StaffLoginPage() {
-  const navigate = useNavigate()
   const { t } = useTranslation('section-officer')
   const { setFromActivation } = useAuthStore()
   const [showBannerImage] = useMediaQuery('(min-width: 992px)')
@@ -344,8 +342,8 @@ export function StaffLoginPage() {
         tenantCode: resolvedTenantCode,
         otp,
       })
-      const redirectPath = setFromActivation(response)
-      navigate(redirectPath, { replace: true })
+      // On success, RedirectIfAuthenticated picks the landing page.
+      setFromActivation(response)
     } catch (error) {
       setOtpError(t(getVerifyOtpErrorKey(error)))
     }

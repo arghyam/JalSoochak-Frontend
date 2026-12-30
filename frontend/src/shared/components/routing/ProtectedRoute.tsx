@@ -1,17 +1,23 @@
-import { Navigate, useLocation } from 'react-router-dom'
+import { matchPath, Navigate, useLocation, type Path } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Flex } from '@chakra-ui/react'
 import { useAuthStore } from '@/app/store'
-import { AUTH_ROLES, STAFF_ROLES, type AuthRole } from '@/shared/constants/auth'
+import { getHomeRouteForRole, PANELS, type AuthRole } from '@/shared/constants/auth'
 import { ROUTES } from '@/shared/constants/routes'
 import { ForbiddenPage, SessionExpiredPage, LoadingSpinner } from '@/shared/components/common'
 
 /**
- * Check if a pathname belongs to the staff route tree (e.g., /staff, /staff/login).
- * Uses segment boundaries to avoid false positives like /staffing.
+ * Check if a pathname is a base route or one of its descendants. Matches as the router does:
+ * case-insensitively and on whole segments, so /staffing is not within /staff.
  */
-function isStaffRoute(pathname: string): boolean {
-  return pathname === ROUTES.STAFF || pathname.startsWith(ROUTES.STAFF + '/')
+function isWithinRoute(pathname: string, baseRoute: string): boolean {
+  return matchPath(`${baseRoute}/*`, pathname) !== null
+}
+
+/** Paths outside the panels, such as /profile, are open to every signed-in role. */
+function canRoleOpenPath(role: string, pathname: string): boolean {
+  const panel = PANELS.find(({ route }) => isWithinRoute(pathname, route))
+  return !panel || panel.roles.includes(role as AuthRole)
 }
 
 interface ProtectedRouteProps {
@@ -41,7 +47,9 @@ export function ProtectedRoute({
   }
 
   if (requireAuth && !isAuthenticated) {
-    const loginRoute = isStaffRoute(location.pathname) ? ROUTES.STAFF_LOGIN : ROUTES.LOGIN
+    const loginRoute = isWithinRoute(location.pathname, ROUTES.STAFF)
+      ? ROUTES.STAFF_LOGIN
+      : ROUTES.LOGIN
     return <Navigate to={loginRoute} state={{ from: location }} replace />
   }
 
@@ -52,6 +60,10 @@ export function ProtectedRoute({
   return <>{children}</>
 }
 
+/**
+ * Guards the login pages and alone decides where a signed-in user lands: the page they asked
+ * for if their role can open it, otherwise their role's home.
+ */
 export function RedirectIfAuthenticated({ children }: { children: ReactNode }) {
   const { isAuthenticated, user, isBootstrapping } = useAuthStore()
   const location = useLocation()
@@ -68,24 +80,11 @@ export function RedirectIfAuthenticated({ children }: { children: ReactNode }) {
     return <>{children}</>
   }
 
-  const from = (location.state as { from?: Location } | null)?.from
-  if (from?.pathname) {
+  const from = (location.state as { from?: Partial<Path> } | null)?.from
+  if (from?.pathname && canRoleOpenPath(user.role, from.pathname)) {
     const destination = `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
     return <Navigate to={destination} replace />
   }
 
-  // Default: role-based home
-  if (user.role === AUTH_ROLES.SUPER_ADMIN || user.role === AUTH_ROLES.SUPER_STATE_ADMIN) {
-    return <Navigate to={ROUTES.SUPER_ADMIN} replace />
-  }
-
-  if (user.role === AUTH_ROLES.STATE_ADMIN) {
-    return <Navigate to={ROUTES.STATE_ADMIN} replace />
-  }
-
-  if (STAFF_ROLES.includes(user.role as (typeof STAFF_ROLES)[number])) {
-    return <Navigate to={ROUTES.STAFF} replace />
-  }
-
-  return <Navigate to={ROUTES.DASHBOARD} replace />
+  return <Navigate to={getHomeRouteForRole(user.role)} replace />
 }

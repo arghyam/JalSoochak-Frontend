@@ -70,45 +70,21 @@ describe('useAuthStore', () => {
     jest.restoreAllMocks()
   })
 
-  it('login succeeds and returns state-admin path for state admin role', async () => {
+  it('login stores the session and records its owner', async () => {
     mockedAuth.login.mockResolvedValue({
       user: stateAdminUser,
       accessToken: 'tok',
     })
 
-    const path = await useAuthStore.getState().login({
+    await useAuthStore.getState().login({
       email: 'a@x.com',
       password: 'secret',
     })
 
-    expect(path).toBe('/state-admin')
     expect(useAuthStore.getState().isAuthenticated).toBe(true)
     expect(useAuthStore.getState().accessToken).toBe('tok')
     expect(useAuthStore.getState().error).toBeNull()
     expect(localStorage.getItem(SESSION_OWNER_STORAGE_KEY)).toBe(getAccountScope(stateAdminUser))
-  })
-
-  it.each([
-    { role: AUTH_ROLES.SECTION_OFFICER, expected: ROUTES.STAFF, label: 'SECTION_OFFICER' },
-    { role: AUTH_ROLES.SUPER_ADMIN, expected: ROUTES.SUPER_ADMIN, label: 'SUPER_ADMIN' },
-    {
-      role: AUTH_ROLES.SUPER_STATE_ADMIN,
-      expected: ROUTES.SUPER_ADMIN,
-      label: 'SUPER_STATE_ADMIN',
-    },
-    { role: 'UNKNOWN' as AuthUser['role'], expected: '/', label: 'UNKNOWN' },
-  ])('login returns $expected for $label', async ({ role, expected }) => {
-    mockedAuth.login.mockResolvedValue({
-      user: { ...stateAdminUser, role },
-      accessToken: 't',
-    })
-
-    const path = await useAuthStore.getState().login({
-      email: 'a@x.com',
-      password: 'secret',
-    })
-
-    expect(path).toBe(expected)
   })
 
   it('login records error and clears session on failure', async () => {
@@ -281,7 +257,7 @@ describe('useAuthStore', () => {
       user: { ...stateAdminUser, role: AUTH_ROLES.SUPER_ADMIN },
       accessToken: 'act',
     })
-    expect(path).toBe('/super-user')
+    expect(path).toBe(ROUTES.SUPER_ADMIN)
     expect(useAuthStore.getState().isAuthenticated).toBe(true)
     expect(useAuthStore.getState().accessToken).toBe('act')
   })

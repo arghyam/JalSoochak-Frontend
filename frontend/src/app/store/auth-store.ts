@@ -1,8 +1,7 @@
 import { create } from 'zustand'
 import type { AuthUser, LoginRequest, LoginResponse } from '@/features/auth/services/auth-api'
 import { authApi } from '@/features/auth/services/auth-api'
-import { AUTH_ROLES, STAFF_ROLES } from '@/shared/constants/auth'
-import { ROUTES } from '@/shared/constants/routes'
+import { getHomeRouteForRole } from '@/shared/constants/auth'
 import { queryClient } from '@/shared/lib/query-client'
 import { broadcastSessionEvent, type SessionEvent } from '@/shared/lib/session-channel'
 import { clearSectionOfficerFilters } from '@/features/section-officer/store/section-officer-filters-store'
@@ -15,7 +14,7 @@ export interface AuthState {
   isBootstrapping: boolean
   loading: boolean
   error: string | null
-  login: (payload: LoginRequest) => Promise<string>
+  login: (payload: LoginRequest) => Promise<void>
   logout: () => Promise<void>
   /** Ends the session after inactivity: clears this tab, tells the others, then revokes the
    * session on the server. A tab whose account no longer owns the shared session clears only
@@ -25,6 +24,7 @@ export interface AuthState {
   endSessionFromOtherTab: (event: SessionEvent) => void
   bootstrap: () => Promise<void>
   updateUser: (user: AuthUser) => void
+  /** Signs in from an activation or OTP response and returns the role's home route. */
   setFromActivation: (response: LoginResponse) => string
   sessionExpired: boolean
   /** Pass `notifyOtherTabs: false` when the session may still be valid on the server, such as
@@ -112,16 +112,6 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         loading: false,
         error: null,
       })
-
-      if (user.role === AUTH_ROLES.SUPER_ADMIN || user.role === AUTH_ROLES.SUPER_STATE_ADMIN) {
-        return '/super-user'
-      } else if (user.role === AUTH_ROLES.STATE_ADMIN) {
-        return '/state-admin'
-      } else if (STAFF_ROLES.includes(user.role as (typeof STAFF_ROLES)[number])) {
-        return ROUTES.STAFF
-      } else {
-        return '/'
-      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to login. Please try again.'
       set({
@@ -216,11 +206,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     if (previousUser && !isSameIdentity(previousUser, user)) clearSessionData()
     recordSessionOwner(user)
     set({ accessToken, user, isAuthenticated: true, error: null, sessionExpired: false })
-    if (user.role === AUTH_ROLES.SUPER_ADMIN || user.role === AUTH_ROLES.SUPER_STATE_ADMIN)
-      return '/super-user'
-    if (user.role === AUTH_ROLES.STATE_ADMIN) return '/state-admin'
-    if (STAFF_ROLES.includes(user.role as (typeof STAFF_ROLES)[number])) return ROUTES.STAFF
-    return '/'
+    return getHomeRouteForRole(user.role)
   },
 
   refreshAccessToken: async () => {

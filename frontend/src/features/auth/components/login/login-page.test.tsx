@@ -5,7 +5,6 @@ import { LoginError } from '@/features/auth/services/auth-api'
 import enAuth from '@/locales/en/auth.json'
 import { LoginPage } from './login-page'
 
-const mockNavigate = jest.fn()
 const mockLogin = jest.fn()
 const mockLocationState: { state: Record<string, unknown> | null } = { state: null }
 
@@ -13,7 +12,6 @@ jest.mock('react-router-dom', () => {
   const actual = jest.requireActual('react-router-dom')
   return {
     ...actual,
-    useNavigate: () => mockNavigate,
     useLocation: () => mockLocationState,
   }
 })
@@ -46,17 +44,14 @@ describe('LoginPage', () => {
     expect(mockLogin).not.toHaveBeenCalled()
   })
 
-  it('submits valid credentials and navigates', async () => {
-    mockLogin.mockResolvedValue('/next')
+  it('submits valid credentials', async () => {
+    mockLogin.mockResolvedValue(undefined)
     const user = userEvent.setup()
     renderWithProviders(<LoginPage />)
     await user.type(screen.getByPlaceholderText('Enter your email'), 'user@test.com')
     await user.type(screen.getByPlaceholderText('Enter your password'), 'pass')
     await user.click(screen.getByRole('button', { name: 'Log in' }))
     expect(mockLogin).toHaveBeenCalledWith({ email: 'user@test.com', password: 'pass' })
-    await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/next', { replace: true })
-    })
   })
 
   it('shows password-changed alert when navigated with passwordChanged state', () => {
@@ -79,7 +74,7 @@ describe('LoginPage', () => {
     // Arrange: first call fails, second call succeeds
     mockLogin
       .mockRejectedValueOnce(new Error('invalid credentials'))
-      .mockResolvedValueOnce('/dashboard')
+      .mockResolvedValueOnce(undefined)
     const user = userEvent.setup()
     renderWithProviders(<LoginPage />)
     await user.type(screen.getByPlaceholderText('Enter your email'), 'user@test.com')
@@ -207,7 +202,7 @@ describe('LoginPage — captcha enabled', () => {
   })
 
   it('sends captchaToken once the captcha is solved', async () => {
-    mockLogin.mockResolvedValue('/next')
+    mockLogin.mockResolvedValue(undefined)
     const user = userEvent.setup()
     renderWithProviders(<LoginPage />)
     await user.type(screen.getByPlaceholderText('Enter your email'), 'user@test.com')
