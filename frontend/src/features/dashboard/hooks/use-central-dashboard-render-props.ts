@@ -83,6 +83,7 @@ type BuildCentralDashboardRenderPropsParams = DashboardFiltersProps & {
   onQuantityTimeScaleTabChange: (timeScale: PerformanceTimeScaleTab) => void
   onRegularityTimeScaleTabChange: (timeScale: PerformanceTimeScaleTab) => void
   onSchemeDownload: () => void
+  onSchemeListRetry: () => void
   onSchemePageChange: (page: number) => void
   onSchemeSortChange: (sortBy: SchemePerformanceSortBy, direction: SchemeSortDirection) => void
   operatorsPerformanceTable: PumpOperatorPerformanceData[]
@@ -180,6 +181,7 @@ export function buildCentralDashboardRenderProps({
   onQuantityTimeScaleTabChange,
   onRegularityTimeScaleTabChange,
   onSchemeDownload,
+  onSchemeListRetry,
   onSchemePageChange,
   onSchemeSortChange,
   operatorsPerformanceTable,
@@ -379,6 +381,9 @@ export function buildCentralDashboardRenderProps({
       tenantCode,
       schemeId: derivedVillageSchemeId,
       schemeIds: allSchemeIds,
+      isSchemeListLoading: isSchemePerformanceLoading,
+      isSchemeListError: isSchemePerformanceError,
+      onSchemeListRetry,
       startDate,
       endDate,
       tableDateFormat,

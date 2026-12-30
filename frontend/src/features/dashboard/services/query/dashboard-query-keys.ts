@@ -151,7 +151,8 @@ export const dashboardQueryKeys = {
       params?.startDate,
       params?.endDate,
     ] as const,
-  schemePerformance: (params: SchemePerformanceQueryParams | null) =>
+  /** Every scheme-performance query of one tenant's area, whatever its dates, page or sort. */
+  schemePerformanceArea: (params: SchemePerformanceQueryParams | null) =>
     [
       'dashboard',
       'analytics',
@@ -159,6 +160,10 @@ export const dashboardQueryKeys = {
       params?.tenantId,
       params?.parentLgdId,
       params?.parentDepartmentId,
+    ] as const,
+  schemePerformance: (params: SchemePerformanceQueryParams | null) =>
+    [
+      ...dashboardQueryKeys.schemePerformanceArea(params),
       params?.startDate,
       params?.endDate,
       params?.pageNumber ?? 1,

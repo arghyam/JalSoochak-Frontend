@@ -114,6 +114,10 @@ export type ReadingComplianceWidgetData = {
   readonly schemeId?: number
   /** Every scheme at the leaf: the table lists one scheme's readings at a time. */
   readonly schemeIds: number[]
+  /** The state of the scheme list, shown while there is no scheme to draw. */
+  readonly isSchemeListLoading: boolean
+  readonly isSchemeListError: boolean
+  readonly onSchemeListRetry: () => void
   readonly startDate?: string
   readonly endDate?: string
   /** The date format of the operator's last submission and the readings. */

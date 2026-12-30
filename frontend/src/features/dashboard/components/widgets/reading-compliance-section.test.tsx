@@ -86,6 +86,9 @@ const sectionFor = (overrides: Partial<ReadingComplianceWidgetData> = {}) => (
     tenantCode="as"
     schemeId={3}
     schemeIds={[3]}
+    isSchemeListLoading={false}
+    isSchemeListError={false}
+    onSchemeListRetry={() => undefined}
     {...MARCH}
     {...overrides}
   />
@@ -168,6 +171,56 @@ describe('ReadingComplianceSection', () => {
     renderWithProviders(sectionFor())
 
     expect(await screen.findAllByText('No data available')).toHaveLength(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows both cards loading while the scheme list loads', () => {
+    renderWithProviders(
+      sectionFor({ schemeId: undefined, schemeIds: [], isSchemeListLoading: true })
+    )
+
+    expect(screen.getAllByText('Loading...')).toHaveLength(2)
+    expect(screen.queryByText('No data available')).toBeNull()
+    expect(mockGetReadingCompliance).not.toHaveBeenCalled()
+  })
+
+  it('shows a failed scheme list with a Retry that loads the list again', () => {
+    const onSchemeListRetry = jest.fn()
+    renderWithProviders(
+      sectionFor({
+        schemeId: undefined,
+        schemeIds: [],
+        isSchemeListError: true,
+        onSchemeListRetry,
+      })
+    )
+
+    const alerts = screen.getAllByRole('alert')
+    expect(alerts).toHaveLength(2)
+    expect(screen.queryByText('No data available')).toBeNull()
+
+    alerts.forEach((alert) => fireEvent.click(within(alert).getByRole('button', { name: 'Retry' })))
+    expect(onSchemeListRetry).toHaveBeenCalledTimes(2)
+  })
+
+  it('says there is no data when the leaf has no schemes', () => {
+    renderWithProviders(sectionFor({ schemeId: undefined, schemeIds: [] }))
+
+    expect(screen.getAllByText('No data available')).toHaveLength(2)
+    expect(screen.queryByText('Loading...')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the loaded readings while the scheme list reloads or fails', async () => {
+    mockGetReadingCompliance.mockResolvedValue(readingsPage([1000]))
+    const view = renderWithProviders(sectionFor())
+    expect(await screen.findByText('1000')).toBeTruthy()
+
+    view.rerender(sectionFor({ isSchemeListLoading: true }))
+    expect(screen.getByText('1000')).toBeTruthy()
+
+    view.rerender(sectionFor({ isSchemeListError: true }))
+    expect(screen.getByText('1000')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 

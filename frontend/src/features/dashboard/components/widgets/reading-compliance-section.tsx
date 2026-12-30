@@ -59,6 +59,9 @@ type ReadingComplianceCardsProps = {
   villagePumpOperatorDetails: VillagePumpOperatorDetails
   tenantCode?: string
   allSchemeIds: number[]
+  isSchemeListLoading: boolean
+  isSchemeListError: boolean
+  onSchemeListRetry: () => void
   startDate?: string
   endDate?: string
   tableDateFormat?: string
@@ -69,6 +72,9 @@ function ReadingComplianceCards({
   villagePumpOperatorDetails,
   tenantCode,
   allSchemeIds,
+  isSchemeListLoading,
+  isSchemeListError,
+  onSchemeListRetry,
   startDate,
   endDate,
   tableDateFormat,
@@ -345,9 +351,16 @@ function ReadingComplianceCards({
     setPumpOperatorPage(1)
   }
 
+  // Both cards read a scheme from the list, so without one they show how the list is doing.
+  const hasNoScheme = allSchemeIds.length === 0
+  const isWaitingForSchemes = hasNoScheme && isSchemeListLoading
+  const hasSchemeListFailed = hasNoScheme && isSchemeListError
+
   let operatorPlaceholder: ReactNode = null
-  if (selectedSchemeQuery?.isLoading) {
+  if (isWaitingForSchemes || selectedSchemeQuery?.isLoading) {
     operatorPlaceholder = <LoadingSpinner />
+  } else if (hasSchemeListFailed) {
+    operatorPlaceholder = <WidgetLoadError onRetry={onSchemeListRetry} />
   } else if (selectedSchemeQuery?.isLoadingError) {
     operatorPlaceholder = <WidgetLoadError onRetry={() => void selectedSchemeQuery.refetch()} />
   } else if (isPumpOperatorDetailsEmpty) {
@@ -355,8 +368,10 @@ function ReadingComplianceCards({
   }
 
   let readingsPlaceholder: ReactNode = null
-  if (readingsQuery.isLoading) {
+  if (isWaitingForSchemes || readingsQuery.isLoading) {
     readingsPlaceholder = <LoadingSpinner />
+  } else if (hasSchemeListFailed) {
+    readingsPlaceholder = <WidgetLoadError onRetry={onSchemeListRetry} />
   } else if (readingsQuery.isLoadingError) {
     readingsPlaceholder = <WidgetLoadError onRetry={() => void readingsQuery.refetch()} />
   }
@@ -708,6 +723,9 @@ export function ReadingComplianceSection({
   tenantCode,
   schemeId,
   schemeIds,
+  isSchemeListLoading,
+  isSchemeListError,
+  onSchemeListRetry,
   startDate,
   endDate,
   tableDateFormat,
@@ -730,6 +748,9 @@ export function ReadingComplianceSection({
       villagePumpOperatorDetails={pumpOperator}
       tenantCode={tenantCode}
       allSchemeIds={effectiveSchemeIds}
+      isSchemeListLoading={isSchemeListLoading}
+      isSchemeListError={isSchemeListError}
+      onSchemeListRetry={onSchemeListRetry}
       startDate={startDate}
       endDate={endDate}
       tableDateFormat={tableDateFormat}

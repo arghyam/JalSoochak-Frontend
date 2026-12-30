@@ -715,6 +715,7 @@ export function useCentralDashboardQueries({
     isFetching: isSchemePerformanceFetching = false,
     isError: isSchemePerformanceErrorRaw = false,
     error: schemePerformanceError,
+    refetch: refetchSchemePerformance,
   } = useSchemePerformanceQuery({
     params: schemePerformanceAnalyticsParams,
     enabled: isSchemePerformanceEnabled,
@@ -1099,6 +1100,7 @@ export function useCentralDashboardQueries({
     previousAnalyticsRange,
     previousCriticalSchemesData,
     readingSubmissionRateData,
+    refetchSchemePerformance,
     schemePerformanceAnalyticsParams,
     schemePerformanceData,
     schemeRegularityPeriodicData,
