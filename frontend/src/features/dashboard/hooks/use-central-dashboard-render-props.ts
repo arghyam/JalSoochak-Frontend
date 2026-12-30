@@ -52,8 +52,8 @@ type BuildCentralDashboardRenderPropsParams = DashboardFiltersProps & {
   isMapDistrictView: boolean
   isMapFullscreen: boolean
   isMapRegularityView: boolean
-  isNationalSchemeQuantityPeriodicFetching: boolean
-  isNationalSchemeRegularityPeriodicFetching: boolean
+  isNationalSchemeQuantityPeriodicLoading: boolean
+  isNationalSchemeRegularityPeriodicLoading: boolean
   isOutageDistributionLoading: boolean
   isOutageReasonsError: boolean
   isOutageReasonsLoading: boolean
@@ -74,10 +74,10 @@ type BuildCentralDashboardRenderPropsParams = DashboardFiltersProps & {
   isSchemeDownloading: boolean
   isSchemePerformanceError: boolean
   isSchemePerformanceLoading: boolean
-  isSchemeRegularityPeriodicFetching: boolean
+  isSchemeRegularityPeriodicLoading: boolean
   isStateSelected: boolean
   isWaterQuantityPeriodicAwaitingParams: boolean
-  isWaterQuantityPeriodicFetching: boolean
+  isWaterQuantityPeriodicLoading: boolean
   mapChartData: DashboardMapPerformanceSectionProps['mapProps']['data']
   onOutageDistributionTimeScaleTabChange: (timeScale: OutageTimeScaleTab) => void
   onQuantityTimeScaleTabChange: (timeScale: PerformanceTimeScaleTab) => void
@@ -150,8 +150,8 @@ export function buildCentralDashboardRenderProps({
   isMapDistrictView,
   isMapFullscreen,
   isMapRegularityView,
-  isNationalSchemeQuantityPeriodicFetching,
-  isNationalSchemeRegularityPeriodicFetching,
+  isNationalSchemeQuantityPeriodicLoading,
+  isNationalSchemeRegularityPeriodicLoading,
   isOutageDistributionLoading,
   isOutageReasonsError,
   isOutageReasonsLoading,
@@ -172,10 +172,10 @@ export function buildCentralDashboardRenderProps({
   isSchemeDownloading,
   isSchemePerformanceError,
   isSchemePerformanceLoading,
-  isSchemeRegularityPeriodicFetching,
+  isSchemeRegularityPeriodicLoading,
   isStateSelected,
   isWaterQuantityPeriodicAwaitingParams,
-  isWaterQuantityPeriodicFetching,
+  isWaterQuantityPeriodicLoading,
   mapChartData,
   onOutageDistributionTimeScaleTabChange,
   onQuantityTimeScaleTabChange,
@@ -237,13 +237,13 @@ export function buildCentralDashboardRenderProps({
     ? `${activeLeafSelection}:${derivedVillageSchemeId ?? 'unknown-scheme'}`
     : performanceScreenKey
   const isQuantityTimeTrendLoading = isCentralLandingView
-    ? isNationalSchemeQuantityPeriodicFetching
-    : isWaterQuantityPeriodicFetching
+    ? isNationalSchemeQuantityPeriodicLoading
+    : isWaterQuantityPeriodicLoading
   // Must match the series picked in `use-central-dashboard-performance-data.ts`.
   const quantityTimeTrendUnit: QuantityTimeTrendUnit = isCentralLandingView ? 'lpcd' : 'litres'
   const isRegularityTimeTrendLoading = isCentralLandingView
-    ? isNationalSchemeRegularityPeriodicFetching
-    : isSchemeRegularityPeriodicFetching
+    ? isNationalSchemeRegularityPeriodicLoading
+    : isSchemeRegularityPeriodicLoading
 
   const widgetData: DashboardWidgetData = {
     childEntityLabel: supplySubmissionRateLabel,

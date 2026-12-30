@@ -2129,11 +2129,13 @@ describe('CentralDashboard', () => {
     })
     ;(useWaterQuantityPeriodicQuery as jest.Mock).mockReturnValue({
       data: undefined,
+      isLoading: true,
       isFetching: true,
       isAwaitingParams: false,
     })
     ;(useSchemeRegularityPeriodicQuery as jest.Mock).mockReturnValue({
       data: undefined,
+      isLoading: true,
       isFetching: true,
     })
 
