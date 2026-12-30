@@ -27,7 +27,7 @@ import { TENANT_STATUSES, type TenantStatus } from '../../types/states-uts'
 import { useToast } from '@/shared/hooks/use-toast'
 import { usePageTitle } from '@/shared/hooks'
 import { ROUTES } from '@/shared/constants/routes'
-import { isAlphabeticWithSpaces, exceedsMaxLength } from '@/shared/utils/validation'
+import { exceedsMaxLength, isAlphabeticWithSpaces, isValidPhone } from '@/shared/utils/validation'
 import {
   useStatesUTsQuery,
   useStateAdminsByTenantQuery,
@@ -38,7 +38,6 @@ import {
 import type { UserAdminData } from '@/shared/components/common'
 
 const MAX_NAME_LENGTH = 25
-const isValidPhone = (v: string) => /^\d{10}$/.test(v)
 const isNameValid = (name: string) =>
   name.trim() !== '' &&
   !exceedsMaxLength(name, MAX_NAME_LENGTH) &&

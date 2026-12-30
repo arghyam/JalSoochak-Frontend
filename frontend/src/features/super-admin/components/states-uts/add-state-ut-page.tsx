@@ -19,7 +19,13 @@ import { useToast } from '@/shared/hooks/use-toast'
 import { usePageTitle } from '@/shared/hooks'
 import { ROUTES } from '@/shared/constants/routes'
 import { INDIA_STATES } from '@/shared/constants/states'
-import { isAlphabeticWithSpaces, exceedsMaxLength } from '@/shared/utils/validation'
+import {
+  MAX_EMAIL_LENGTH,
+  exceedsMaxLength,
+  isAlphabeticWithSpaces,
+  isValidEmail,
+  isValidPhone,
+} from '@/shared/utils/validation'
 import {
   useCreateTenantMutation,
   useInviteUserMutation,
@@ -94,9 +100,6 @@ export function AddStateUTPage() {
   }
 
   const MAX_NAME_LENGTH = 25
-  const MAX_EMAIL_LENGTH = 60
-  const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
-  const isValidPhone = (v: string) => /^\d{10}$/.test(v)
   const isNameValid = (name: string) =>
     name.trim() !== '' &&
     !exceedsMaxLength(name, MAX_NAME_LENGTH) &&

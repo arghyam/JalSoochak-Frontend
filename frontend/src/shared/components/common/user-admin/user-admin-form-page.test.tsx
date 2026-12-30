@@ -215,6 +215,29 @@ describe('UserAdminFormPage — Add Mode', () => {
     expect(errorMessages.length).toBeGreaterThan(0)
   })
 
+  it('disables submit when the email is over the limit', () => {
+    renderWithProviders(
+      <UserAdminFormPage
+        config={makeConfig()}
+        actions={makeActions()}
+        routes={mockRoutes}
+        labels={mockLabels}
+      />
+    )
+    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: 'Vijay' } })
+    fireEvent.change(screen.getByLabelText(/last name/i), { target: { value: 'Kumar' } })
+    fireEvent.change(screen.getByLabelText(/phone number/i), { target: { value: '8564254517' } })
+    const emailInput = screen.getByLabelText(/email address/i)
+    const submitBtn = screen.getByRole('button', {
+      name: /add test user & send link via email/i,
+    }) as HTMLButtonElement
+
+    fireEvent.change(emailInput, { target: { value: 'vijay@gmail.com' } })
+    expect(submitBtn.disabled).toBe(false)
+    fireEvent.change(emailInput, { target: { value: `${'a'.repeat(60)}@example.com` } })
+    expect(submitBtn.disabled).toBe(true)
+  })
+
   it('does not show status toggle in add mode', () => {
     renderWithProviders(
       <UserAdminFormPage
@@ -383,6 +406,30 @@ describe('UserAdminFormPage — Edit Mode', () => {
     renderWithProviders(
       <UserAdminFormPage
         config={makeConfig({ id: 'u-1', isEditMode: true, original: mockAdmin })}
+        actions={makeActions({ updateMutation })}
+        routes={mockRoutes}
+        labels={mockLabels}
+      />
+    )
+    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: 'Updated' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    })
+    expect(updateMutation.mutateAsync).toHaveBeenCalledWith({
+      id: 'u-1',
+      input: { firstName: 'Updated', lastName: 'Kumar', phone: '8564254517' },
+    })
+  })
+
+  it.each([
+    ['longer than the limit', `${'a'.repeat(60)}@example.com`],
+    ['malformed', 'legacy-user'],
+    ['empty', ''],
+  ])('saves other fields when the stored email is %s', async (_case, email) => {
+    const updateMutation = makeUpdateMutation()
+    renderWithProviders(
+      <UserAdminFormPage
+        config={makeConfig({ id: 'u-1', isEditMode: true, original: { ...mockAdmin, email } })}
         actions={makeActions({ updateMutation })}
         routes={mockRoutes}
         labels={mockLabels}

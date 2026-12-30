@@ -102,6 +102,23 @@ export function isAlphabeticWithSpaces(value: string): boolean {
   return /^[a-zA-Z\s]+$/.test(value)
 }
 
+/** Email length limit for every form that invites or creates a user. */
+export const MAX_EMAIL_LENGTH = 60
+
+/**
+ * Returns true if the value looks like an email address. Does NOT check its length.
+ */
+export function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+}
+
+/**
+ * Returns true if the value is a 10-digit phone number without a country code.
+ */
+export function isValidPhone(value: string): boolean {
+  return /^\d{10}$/.test(value)
+}
+
 /**
  * Returns true if the value meets password complexity requirements:
  * min 8 chars, at least one uppercase, one lowercase, one digit, one special character.

@@ -23,7 +23,12 @@ import { z } from 'zod'
 import { Toggle, ToastContainer, ActionTooltip } from '../index'
 import { PageHeader } from '../page-header'
 import { useToast } from '@/shared/hooks/use-toast'
-import { isAlphabeticWithSpaces } from '@/shared/utils/validation'
+import {
+  MAX_EMAIL_LENGTH,
+  isAlphabeticWithSpaces,
+  isValidEmail,
+  isValidPhone,
+} from '@/shared/utils/validation'
 import type {
   UserAdminData,
   UserAdminRoutes,
@@ -34,10 +39,6 @@ import type {
 } from './types'
 
 const MAX_NAME_LENGTH = 25
-const MAX_EMAIL_LENGTH = 60
-
-const isValidEmail = (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)
-const isValidPhone = (val: string) => /^\d{10}$/.test(val)
 
 interface UserAdminFormValues {
   firstName: string
@@ -105,21 +106,24 @@ function FormContent({ config, actions, routes, labels }: FormContentProps) {
             t('validation.maxLength', { max: MAX_NAME_LENGTH })
           )
           .refine((v) => isAlphabeticWithSpaces(v.trim()), t('validation.alphabeticOnly')),
-        email: z
-          .string()
-          .refine((v) => v.trim().length > 0, t('validation.required'))
-          .refine(
-            (v) => v.length <= MAX_EMAIL_LENGTH,
-            t('validation.maxLength', { max: MAX_EMAIL_LENGTH })
-          )
-          .refine(isValidEmail, t('validation.invalidEmail')),
+        // Read-only in edit mode, so a stored email must never block saving the other fields.
+        email: isEditMode
+          ? z.string()
+          : z
+              .string()
+              .refine((v) => v.trim().length > 0, t('validation.required'))
+              .refine(
+                (v) => v.length <= MAX_EMAIL_LENGTH,
+                t('validation.maxLength', { max: MAX_EMAIL_LENGTH })
+              )
+              .refine(isValidEmail, t('validation.invalidEmail')),
         phone: z
           .string()
           .refine((v) => v.trim().length > 0, t('validation.required'))
           .refine(isValidPhone, t('validation.invalidPhone')),
         status: z.enum(['active', 'inactive'] as const),
       }),
-    [t]
+    [t, isEditMode]
   )
 
   const isPendingRegistration = original?.status === 'pending'
@@ -176,13 +180,12 @@ function FormContent({ config, actions, routes, labels }: FormContentProps) {
     () =>
       isNameValid(wFirstName) &&
       isNameValid(wLastName) &&
-      wEmail.trim().length > 0 &&
-      wEmail.length <= MAX_EMAIL_LENGTH &&
-      isValidEmail(wEmail) &&
+      (isEditMode ||
+        (wEmail.trim().length > 0 && wEmail.length <= MAX_EMAIL_LENGTH && isValidEmail(wEmail))) &&
       wPhone.trim().length > 0 &&
       isValidPhone(wPhone),
 
-    [wFirstName, wLastName, wEmail, wPhone]
+    [isEditMode, wFirstName, wLastName, wEmail, wPhone]
   )
 
   // Synchronous change detection (mirrors original hasChanges) — only profile fields, not status

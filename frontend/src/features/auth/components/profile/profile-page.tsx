@@ -24,10 +24,9 @@ import {
 } from '@/features/auth/services/query/use-auth-queries'
 import { useToast } from '@/shared/hooks/use-toast'
 import { ToastContainer, PageHeader } from '@/shared/components/common'
-import { isAlphabeticWithSpaces, exceedsMaxLength } from '@/shared/utils/validation'
+import { exceedsMaxLength, isAlphabeticWithSpaces, isValidPhone } from '@/shared/utils/validation'
 
 const MAX_NAME_LENGTH = 25
-const isValidPhone = (v: string) => /^\d{10}$/.test(v)
 
 interface ProfileFormState {
   firstName: string
