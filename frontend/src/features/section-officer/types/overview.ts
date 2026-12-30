@@ -5,7 +5,15 @@ export interface SchemesCountResponse {
 export interface DashboardStatsResponse {
   totalEscalationCount: number
   totalAnomalyCount: number
+  /** Litres, summed over the requested dates. */
   totalWaterSupplied: number
+}
+
+export interface DashboardStats {
+  totalEscalationCount: number
+  totalAnomalyCount: number
+  /** Average million litres per day over the requested dates. */
+  quantityMld: number
 }
 
 export interface OutageReasonsResponse {

@@ -53,8 +53,8 @@ export function StaffOverviewPage() {
   const outageReasonsEnabled = showStaffOverviewSupplyOutageCharts && hasDateRange
   const nonSubmissionReasonsEnabled = showStaffOverviewNonSubmissionCharts && hasDateRange
 
-  const { data: schemesCountData, isLoading: isSchemesCountLoading } = useSchemesCountQuery()
-  const { data: dashboardStatsData, isLoading: isDashboardStatsLoading } = useDashboardStatsQuery(
+  const { data: schemesCountData, isError: isSchemesCountError } = useSchemesCountQuery()
+  const { data: dashboardStatsData, isError: isDashboardStatsError } = useDashboardStatsQuery(
     startDate,
     endDate
   )
@@ -81,20 +81,13 @@ export function StaffOverviewPage() {
     document.title = `${t('pages.overview.heading')} | JalSoochak`
   }, [t])
 
-  const schemeCount = isSchemesCountLoading ? '…' : String(schemesCountData?.schemeCount ?? 0)
-  const waterSupplied = isDashboardStatsLoading
-    ? '…'
-    : String(dashboardStatsData?.totalWaterSupplied ?? 0)
-  const anomaliesFlagged = isDashboardStatsLoading
-    ? '…'
-    : String(dashboardStatsData?.totalAnomalyCount ?? 0)
-  const escalations = isDashboardStatsLoading
-    ? '…'
-    : String(dashboardStatsData?.totalEscalationCount ?? 0)
+  // Never 0 without data: it would read as a real count.
+  const schemesCountPlaceholder = isSchemesCountError ? t('common:na') : '—'
+  const dashboardStatsPlaceholder = isDashboardStatsError ? t('common:na') : '—'
 
   const statsCards: Array<{
     title: string
-    value: string
+    value: string | number
     icon: ElementType
     iconBg: string
     iconColor: string
@@ -102,21 +95,21 @@ export function StaffOverviewPage() {
   }> = [
     {
       title: t('pages.overview.stats.totalSchemes'),
-      value: schemeCount,
+      value: schemesCountData?.schemeCount ?? schemesCountPlaceholder,
       icon: TapIconComponent,
       iconBg: '#EBF4FA',
       iconColor: '#3291D1',
     },
     {
       title: t('pages.overview.stats.quantityMld'),
-      value: waterSupplied,
+      value: dashboardStatsData?.quantityMld ?? dashboardStatsPlaceholder,
       icon: MdOutlineWaterDrop,
       iconBg: '#F1EEFF',
       iconColor: '#584C93',
     },
     {
       title: t('pages.overview.stats.anomaliesFlagged'),
-      value: anomaliesFlagged,
+      value: dashboardStatsData?.totalAnomalyCount ?? dashboardStatsPlaceholder,
       icon: IoCloseCircleOutline,
       iconBg: '#FEE2E2',
       iconColor: '#DC2626',
@@ -124,7 +117,7 @@ export function StaffOverviewPage() {
     },
     {
       title: t('pages.overview.stats.escalations'),
-      value: escalations,
+      value: dashboardStatsData?.totalEscalationCount ?? dashboardStatsPlaceholder,
       icon: MdOutlineTrendingUp,
       iconBg: '#FEF3C7',
       iconColor: '#D97706',

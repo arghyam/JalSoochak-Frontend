@@ -205,6 +205,25 @@ describe('error state', () => {
     expect(screen.getByLabelText('Handed Over Schemes: N/A')).toBeTruthy()
   })
 
+  it('keeps the loaded scheme count when a background refresh fails', () => {
+    mockSchemeCountsState.isError = true
+
+    renderWithProviders(<OverviewPage />)
+
+    expect(screen.getByLabelText('Handed Over Schemes: 12')).toBeTruthy()
+    expect(screen.queryByText('N/A')).toBeNull()
+  })
+
+  it('keeps the page and loaded staff counts when a background refresh fails', () => {
+    mockStaffCountsState.isError = true
+
+    renderWithProviders(<OverviewPage />)
+
+    expect(screen.getByLabelText('Total Staff: 243')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /generate a new api key/i })).toBeTruthy()
+    expect(screen.queryByText(/failed to load/i)).toBeNull()
+  })
+
   it('renders error message when staff counts query fails', () => {
     mockStaffCountsState.isError = true
     mockStaffCountsState.data = undefined

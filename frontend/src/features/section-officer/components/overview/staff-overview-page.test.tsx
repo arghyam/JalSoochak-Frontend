@@ -97,7 +97,7 @@ const mockSchemesCountData = {
 }
 
 const mockDashboardStatsData = {
-  totalWaterSupplied: 1250,
+  quantityMld: 1.25,
   totalAnomalyCount: 15,
   totalEscalationCount: 3,
 }
@@ -180,7 +180,9 @@ const mockSubmissionStatusData = {
 
 function setupMocks(overrides?: {
   schemesCountLoading?: boolean
+  schemesCountError?: boolean
   dashboardStatsLoading?: boolean
+  dashboardStatsError?: boolean
   outageReasonsLoading?: boolean
   nonSubmissionLoading?: boolean
   submissionStatusLoading?: boolean
@@ -190,7 +192,9 @@ function setupMocks(overrides?: {
 }) {
   const defaults = {
     schemesCountLoading: false,
+    schemesCountError: false,
     dashboardStatsLoading: false,
+    dashboardStatsError: false,
     outageReasonsLoading: false,
     nonSubmissionLoading: false,
     submissionStatusLoading: false,
@@ -202,17 +206,19 @@ function setupMocks(overrides?: {
 
   mockHooks.useSchemesCountQuery.mockReturnValue(
     createMockQueryResult(
-      defaults.schemesCountLoading ? undefined : mockSchemesCountData,
+      defaults.schemesCountLoading || defaults.schemesCountError ? undefined : mockSchemesCountData,
       defaults.schemesCountLoading,
-      false
+      defaults.schemesCountError
     ) as unknown as ReturnType<typeof useSchemesCountQuery>
   )
 
   mockHooks.useDashboardStatsQuery.mockReturnValue(
     createMockQueryResult(
-      defaults.dashboardStatsLoading ? undefined : mockDashboardStatsData,
+      defaults.dashboardStatsLoading || defaults.dashboardStatsError
+        ? undefined
+        : mockDashboardStatsData,
       defaults.dashboardStatsLoading,
-      false
+      defaults.dashboardStatsError
     ) as unknown as ReturnType<typeof useDashboardStatsQuery>
   )
 
@@ -268,18 +274,62 @@ describe('StaffOverviewPage', () => {
     expect(screen.getByText('42')).toBeDefined() // Default schemeCount
   })
 
-  it('displays loading state for stat cards while fetching schemes count', () => {
+  it('shows a dash only on the schemes card while the schemes count loads', () => {
     setupMocks({ schemesCountLoading: true })
     renderWithProviders(<StaffOverviewPage />)
-    const loadingText = screen.queryAllByText('…')
-    expect(loadingText.length).toBeGreaterThan(0)
+
+    expect(screen.getAllByText('—')).toHaveLength(1)
+    expect(screen.getByLabelText('Total No. of Schemes: —')).toBeDefined()
   })
 
-  it('displays loading state for stat cards while fetching dashboard stats', () => {
+  it('shows a dash on the other three cards while the dashboard stats load', () => {
     setupMocks({ dashboardStatsLoading: true })
     renderWithProviders(<StaffOverviewPage />)
-    const loadingText = screen.queryAllByText('…')
-    expect(loadingText.length).toBeGreaterThan(0)
+
+    expect(screen.getAllByText('—')).toHaveLength(3)
+    expect(screen.getByLabelText('Total No. of Schemes: 42')).toBeDefined()
+  })
+
+  it('shows N/A only on the schemes card when the schemes count fails', () => {
+    setupMocks({ schemesCountError: true })
+    renderWithProviders(<StaffOverviewPage />)
+
+    expect(screen.getAllByText('N/A')).toHaveLength(1)
+    expect(screen.getByLabelText('Total No. of Schemes: N/A')).toBeDefined()
+  })
+
+  it('shows N/A on the other three cards when the dashboard stats fail', () => {
+    setupMocks({ dashboardStatsError: true })
+    renderWithProviders(<StaffOverviewPage />)
+
+    expect(screen.getAllByText('N/A')).toHaveLength(3)
+    expect(screen.getByLabelText('Total No. of Schemes: 42')).toBeDefined()
+    expect(screen.queryByText('0')).toBeNull()
+  })
+
+  it('keeps the loaded numbers when a background refresh fails', () => {
+    mockHooks.useDashboardStatsQuery.mockReturnValue(
+      createMockQueryResult(mockDashboardStatsData, false, true) as unknown as ReturnType<
+        typeof useDashboardStatsQuery
+      >
+    )
+    renderWithProviders(<StaffOverviewPage />)
+
+    expect(screen.getByText('1.25')).toBeDefined()
+    expect(screen.queryByText('N/A')).toBeNull()
+  })
+
+  it('shows a real zero as 0', () => {
+    mockHooks.useDashboardStatsQuery.mockReturnValue(
+      createMockQueryResult(
+        { quantityMld: 0, totalAnomalyCount: 0, totalEscalationCount: 0 },
+        false,
+        false
+      ) as unknown as ReturnType<typeof useDashboardStatsQuery>
+    )
+    renderWithProviders(<StaffOverviewPage />)
+
+    expect(screen.getAllByText('0')).toHaveLength(3)
   })
 
   it('displays stat card data when loaded', async () => {
@@ -289,12 +339,12 @@ describe('StaffOverviewPage', () => {
       expect(screen.getByText('42')).toBeDefined() // schemeCount
     })
 
-    expect(screen.getByText('1250')).toBeDefined() // totalWaterSupplied
+    expect(screen.getByLabelText('Quantity Supplied (MLD): 1.25')).toBeDefined()
     expect(screen.getByText('15')).toBeDefined() // totalAnomalyCount
     expect(screen.getByText('3')).toBeDefined() // totalEscalationCount
   })
 
-  it('displays default values when data is missing', () => {
+  it('shows a dash instead of 0 when there is no data and no error', () => {
     mockHooks.useSchemesCountQuery.mockReturnValue(
       createMockQueryResult(undefined, false, false) as unknown as ReturnType<
         typeof useSchemesCountQuery
@@ -309,7 +359,8 @@ describe('StaffOverviewPage', () => {
 
     renderWithProviders(<StaffOverviewPage />)
 
-    expect(screen.getAllByText('0')).toHaveLength(4) // All stats default to 0
+    expect(screen.getAllByText('—')).toHaveLength(4)
+    expect(screen.queryByText('0')).toBeNull()
   })
 
   it('renders all chart sections', () => {
@@ -449,9 +500,8 @@ describe('StaffOverviewPage', () => {
 
     renderWithProviders(<StaffOverviewPage />)
 
-    // Should see loading indicators - at least one for the stat cards
-    const loadingIndicators = screen.queryAllByText('…')
-    expect(loadingIndicators.length).toBeGreaterThan(0)
+    // All four stat cards show the placeholder
+    expect(screen.getAllByText('—')).toHaveLength(4)
 
     // Page should render without errors
     expect(screen.getByRole('heading', { level: 1 })).toBeDefined()

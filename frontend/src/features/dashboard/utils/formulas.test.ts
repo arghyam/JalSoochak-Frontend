@@ -1,4 +1,5 @@
-import { describe, expect, it } from '@jest/globals'
+import { runInThisContext } from 'node:vm'
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals'
 import type {
   AverageSchemeRegularityResponse,
   AverageWaterSupplyPerRegionResponse,
@@ -46,6 +47,42 @@ describe('dashboard formulas', () => {
 
   it('falls back to inclusive date difference for days in range', () => {
     expect(resolveDaysInRange(0, '2026-03-01', '2026-03-07')).toBe(7)
+  })
+
+  it.each([
+    ['reversed', '2026-03-07', '2026-03-01'],
+    ['malformed', '2026-03', '2026-03-07'],
+    ['missing', undefined, undefined],
+  ])('falls back to 30 days when the range is %s', (_, startDate, endDate) => {
+    expect(resolveDaysInRange(undefined, startDate, endDate)).toBe(30)
+  })
+
+  describe('in a timezone with daylight saving', () => {
+    // Jest gives tests a copy of process.env, and only the real one changes the timezone.
+    const { env } = runInThisContext('process') as NodeJS.Process
+    const originalTimezone = env.TZ
+
+    beforeEach(() => {
+      env.TZ = 'America/New_York'
+    })
+
+    afterEach(() => {
+      if (originalTimezone === undefined) {
+        delete env.TZ
+      } else {
+        env.TZ = originalTimezone
+      }
+    })
+
+    it.each([
+      ['clocks go forward', '2026-03-01', '2026-03-31', 31],
+      ['clocks go back', '2026-11-01', '2026-11-30', 30],
+    ])('counts every calendar day when %s', (_, startDate, endDate, expectedDays) => {
+      const offsetAt = (date: string) => new Date(`${date}T00:00:00`).getTimezoneOffset()
+      expect(offsetAt(startDate)).not.toBe(offsetAt(endDate))
+
+      expect(resolveDaysInRange(undefined, startDate, endDate)).toBe(expectedDays)
+    })
   })
 
   it('calculates quantity in MLD from liters and day range', () => {

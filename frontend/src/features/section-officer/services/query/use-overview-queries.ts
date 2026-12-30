@@ -15,24 +15,35 @@ export function useSchemesCountQuery() {
 }
 
 export function useOutageReasonsQuery(startDate: string, endDate: string, enabled = true) {
+  const tenantId = useAuthStore((state) => state.user?.tenantId ?? '')
+  const userId = useAuthStore((state) => state.user?.id ?? '')
+
   return useQuery({
-    queryKey: sectionOfficerQueryKeys.outageReasons(startDate, endDate),
+    // The server reads the tenant and user from the token, so here, and in the two hooks below,
+    // they are only in the key.
+    queryKey: sectionOfficerQueryKeys.outageReasons(tenantId, userId, startDate, endDate),
     queryFn: () => overviewApi.getOutageReasons(startDate, endDate),
     enabled: enabled && Boolean(startDate) && Boolean(endDate),
   })
 }
 
 export function useNonSubmissionReasonsQuery(startDate: string, endDate: string, enabled = true) {
+  const tenantId = useAuthStore((state) => state.user?.tenantId ?? '')
+  const userId = useAuthStore((state) => state.user?.id ?? '')
+
   return useQuery({
-    queryKey: sectionOfficerQueryKeys.nonSubmissionReasons(startDate, endDate),
+    queryKey: sectionOfficerQueryKeys.nonSubmissionReasons(tenantId, userId, startDate, endDate),
     queryFn: () => overviewApi.getNonSubmissionReasons(startDate, endDate),
     enabled: enabled && Boolean(startDate) && Boolean(endDate),
   })
 }
 
 export function useSubmissionStatusQuery(startDate: string, endDate: string) {
+  const tenantId = useAuthStore((state) => state.user?.tenantId ?? '')
+  const userId = useAuthStore((state) => state.user?.id ?? '')
+
   return useQuery({
-    queryKey: sectionOfficerQueryKeys.submissionStatus(startDate, endDate),
+    queryKey: sectionOfficerQueryKeys.submissionStatus(tenantId, userId, startDate, endDate),
     queryFn: () => overviewApi.getSubmissionStatus(startDate, endDate),
     enabled: Boolean(startDate) && Boolean(endDate),
   })

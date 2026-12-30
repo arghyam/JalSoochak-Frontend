@@ -22,6 +22,21 @@ describe('ReadingComplianceTable', () => {
     expect(screen.getByText('No data available')).toBeTruthy()
   })
 
+  it('draws the placeholder instead of the rows', () => {
+    renderWithProviders(<ReadingComplianceTable data={rows} placeholder={<p>Please wait</p>} />)
+
+    expect(screen.getByText('Please wait')).toBeTruthy()
+    expect(screen.queryByText('PO A')).toBeNull()
+    expect(screen.queryByText('No data available')).toBeNull()
+  })
+
+  it('draws the footer under the rows', () => {
+    renderWithProviders(<ReadingComplianceTable data={rows} footer={<p>More to come</p>} />)
+
+    expect(screen.getByText('PO A')).toBeTruthy()
+    expect(screen.getByText('More to come')).toBeTruthy()
+  })
+
   it('renders rows with village column by default', () => {
     renderWithProviders(<ReadingComplianceTable data={rows} title="Custom title" />)
 

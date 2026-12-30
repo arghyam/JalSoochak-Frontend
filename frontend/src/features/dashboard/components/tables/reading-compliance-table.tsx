@@ -17,6 +17,10 @@ interface ReadingComplianceTableProps {
   dateFormat?: string
   tooltipContent?: ReactNode
   headerRight?: ReactNode
+  /** Drawn instead of the rows, while they load or after they failed to. */
+  placeholder?: ReactNode
+  /** Drawn under the last row. */
+  footer?: ReactNode
 }
 
 const ISO_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T/
@@ -62,6 +66,8 @@ export function ReadingComplianceTable({
   dateFormat,
   tooltipContent,
   headerRight,
+  placeholder,
+  footer,
 }: ReadingComplianceTableProps) {
   const { t } = useTranslation('dashboard')
   const hasReachedEndRef = useRef(false)
@@ -146,7 +152,7 @@ export function ReadingComplianceTable({
         </Flex>
         {headerRight ?? null}
       </Flex>
-      {isEmpty ? (
+      {placeholder || isEmpty ? (
         <Box
           h={fillHeight ? undefined : '200px'}
           minH={fillHeight ? 0 : '200px'}
@@ -157,7 +163,9 @@ export function ReadingComplianceTable({
           textAlign="center"
           color="neutral.600"
         >
-          <Text>{t('common:noDataAvailable', { defaultValue: 'No data available' })}</Text>
+          {placeholder || (
+            <Text>{t('common:noDataAvailable', { defaultValue: 'No data available' })}</Text>
+          )}
         </Box>
       ) : (
         <Box
@@ -261,6 +269,7 @@ export function ReadingComplianceTable({
               </Tbody>
             </Table>
           </Box>
+          {footer}
         </Box>
       )}
     </Box>

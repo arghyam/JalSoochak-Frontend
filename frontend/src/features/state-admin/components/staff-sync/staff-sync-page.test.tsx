@@ -111,6 +111,7 @@ describe('StaffSyncPage', () => {
     mockUseStaffCountsQuery.mockReturnValue({
       data: mockCounts,
       isLoading: false,
+      isError: false,
     })
     mockUseUploadMutation.mockReturnValue({
       mutate: jest.fn(),
@@ -166,9 +167,24 @@ describe('StaffSyncPage', () => {
   })
 
   it('shows placeholder when counts are loading', () => {
-    mockUseStaffCountsQuery.mockReturnValue({ data: undefined, isLoading: true })
+    mockUseStaffCountsQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false })
     renderWithProviders(<StaffSyncPage />)
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('shows N/A on every card when counts fail', () => {
+    mockUseStaffCountsQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    renderWithProviders(<StaffSyncPage />)
+    expect(screen.getAllByText('N/A')).toHaveLength(3)
+    // The list has its own query, so it stays up.
+    expect(screen.getByText('Shyam Singh')).toBeTruthy()
+  })
+
+  it('keeps the loaded counts when a background refresh fails', () => {
+    mockUseStaffCountsQuery.mockReturnValue({ data: mockCounts, isLoading: false, isError: true })
+    renderWithProviders(<StaffSyncPage />)
+    expect(screen.getByText('150')).toBeTruthy()
+    expect(screen.queryByText('N/A')).toBeNull()
   })
 
   // ── Table columns ───────────────────────────────────────────────────────────

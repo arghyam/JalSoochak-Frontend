@@ -1,8 +1,22 @@
 import { describe, expect, it, jest, afterEach, beforeEach } from '@jest/globals'
 import { renderHook } from '@testing-library/react'
 import {
+  useBroadcastWelcomeMessageMutation,
+  useConfigStatusQuery,
+  useConfigurationQuery,
+  useDepartmentEditConstraintsQuery,
+  useDepartmentHierarchyQuery,
+  useDownloadSchemeMappingsReportMutation,
+  useDownloadSchemesReportMutation,
+  useEscalationRulesQuery,
+  useGenerateStaffReportMutation,
   useIntegrationConfigurationQuery,
   useLanguageConfigurationQuery,
+  useLgdEditConstraintsQuery,
+  useLgdHierarchyQuery,
+  useMessageTemplatesQuery,
+  useSaveDepartmentHierarchyMutation,
+  useSaveLgdHierarchyMutation,
   useSaveLanguageConfigurationMutation,
   useSaveIntegrationConfigurationMutation,
   useSaveWaterNormsConfigurationMutation,
@@ -62,19 +76,11 @@ describe('use-state-admin-queries', () => {
       removeQueries,
     })
     mockedUseAuthStore.mockImplementation(((selector: (s: AuthState) => string) =>
-      selector({ user: { tenantCode: 'TN' } } as AuthState)) as typeof useAuthStore)
+      selector({ user: { tenantId: '1', tenantCode: 'TN' } } as AuthState)) as typeof useAuthStore)
   })
 
   afterEach(() => {
     jest.clearAllMocks()
-  })
-
-  it('wires staff counts query', () => {
-    mockedUseQuery.mockReturnValue({})
-    renderHook(() => useStaffCountsQuery())
-    expect(mockedUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: stateAdminQueryKeys.staffCounts() })
-    )
   })
 
   it('disables staff list when tenant code empty', () => {
@@ -165,27 +171,123 @@ describe('use-state-admin-queries', () => {
     expect(mockedUseQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
   })
 
-  it('wires language configuration query', () => {
-    mockedUseQuery.mockReturnValue({})
-    renderHook(() => useLanguageConfigurationQuery())
-    expect(mockedUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: stateAdminQueryKeys.languageConfiguration() })
+  describe('tenant-scoped queries', () => {
+    const cases = [
+      [useStaffCountsQuery, 'getStaffCounts', 'staffCounts', 'TN'],
+      [useLanguageConfigurationQuery, 'getLanguageConfiguration', 'languageConfiguration', '1'],
+      [
+        useIntegrationConfigurationQuery,
+        'getIntegrationConfiguration',
+        'integrationConfiguration',
+        '1',
+      ],
+      [
+        useWaterNormsConfigurationQuery,
+        'getWaterNormsConfiguration',
+        'waterNormsConfiguration',
+        '1',
+      ],
+      [useMessageTemplatesQuery, 'getMessageTemplates', 'messageTemplates', '1'],
+      [useConfigurationQuery, 'getConfiguration', 'configuration', '1'],
+      [useEscalationRulesQuery, 'getEscalationRules', 'escalationRules', '1'],
+      [useLgdHierarchyQuery, 'getLgdHierarchy', 'lgdHierarchy', '1'],
+      [useDepartmentHierarchyQuery, 'getDepartmentHierarchy', 'departmentHierarchy', '1'],
+      [useLgdEditConstraintsQuery, 'getLgdEditConstraints', 'lgdEditConstraints', '1'],
+      [
+        useDepartmentEditConstraintsQuery,
+        'getDepartmentEditConstraints',
+        'departmentEditConstraints',
+        '1',
+      ],
+      [useConfigStatusQuery, 'getConfigStatus', 'configStatus', '1'],
+      [useLogoQuery, 'getLogo', 'logo', '1'],
+    ] as const
+
+    it.each(cases)('%p requests and caches by the same tenant', (useHook, method, key, tenant) => {
+      const apiSpy = jest.spyOn(stateAdminApi, method).mockResolvedValue(null as never)
+      renderHook(() => useHook())
+
+      const options = mockedUseQuery.mock.calls[0][0] as {
+        queryKey: readonly unknown[]
+        queryFn: () => Promise<unknown>
+      }
+      void options.queryFn()
+
+      expect(options.queryKey).toEqual(stateAdminQueryKeys[key](tenant))
+      expect(apiSpy).toHaveBeenCalledWith(tenant)
+      apiSpy.mockRestore()
+    })
+
+    it.each(cases.map(([useHook]) => [useHook] as const))(
+      '%p stays enabled without a tenant, so the page shows its error',
+      (useHook) => {
+        mockedUseAuthStore.mockImplementation(((selector: (s: AuthState) => string) =>
+          selector({ user: null } as AuthState)) as typeof useAuthStore)
+        renderHook(() => useHook())
+        expect(mockedUseQuery.mock.calls[0][0]).not.toHaveProperty('enabled')
+      }
     )
   })
 
-  it('wires integration configuration query', () => {
-    mockedUseQuery.mockReturnValue({})
-    renderHook(() => useIntegrationConfigurationQuery())
-    expect(mockedUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: stateAdminQueryKeys.integrationConfiguration() })
-    )
+  describe('tenant-scoped mutations', () => {
+    const variables = { some: 'payload' }
+
+    it.each([
+      [useSaveLanguageConfigurationMutation, 'saveLanguageConfiguration', '1'],
+      [useSaveIntegrationConfigurationMutation, 'saveIntegrationConfiguration', '1'],
+      [useSaveWaterNormsConfigurationMutation, 'saveWaterNormsConfiguration', '1'],
+      [useSaveConfigurationMutation, 'saveConfiguration', '1'],
+      [useSaveEscalationRulesMutation, 'saveEscalationRules', '1'],
+      [useSaveLgdHierarchyMutation, 'saveLgdHierarchy', '1'],
+      [useSaveDepartmentHierarchyMutation, 'saveDepartmentHierarchy', '1'],
+      [useUpdateLogoMutation, 'updateLogo', '1'],
+      [useBroadcastWelcomeMessageMutation, 'broadcastWelcomeMessage', 'TN'],
+      [useGenerateStaffReportMutation, 'generateStaffReport', 'TN'],
+    ] as const)('%p sends the tenant with the payload', (useHook, method, tenant) => {
+      const apiSpy = jest.spyOn(stateAdminApi, method).mockResolvedValue(undefined as never)
+      renderHook(() => useHook())
+      const { mutationFn } = mockedUseMutation.mock.calls[0][0] as {
+        mutationFn: (vars: unknown) => Promise<unknown>
+      }
+      void mutationFn(variables)
+      expect(apiSpy).toHaveBeenCalledWith(tenant, variables)
+      apiSpy.mockRestore()
+    })
+
+    it.each([
+      [useDownloadSchemesReportMutation, 'downloadSchemesReport'],
+      [useDownloadSchemeMappingsReportMutation, 'downloadSchemeMappingsReport'],
+    ] as const)('%p sends the tenant code', (useHook, method) => {
+      const apiSpy = jest.spyOn(stateAdminApi, method).mockResolvedValue('link')
+      renderHook(() => useHook())
+      const { mutationFn } = mockedUseMutation.mock.calls[0][0] as {
+        mutationFn: () => Promise<unknown>
+      }
+      void mutationFn()
+      expect(apiSpy).toHaveBeenCalledWith('TN')
+      apiSpy.mockRestore()
+    })
+
+    it.each([
+      [useSaveLgdHierarchyMutation, 'lgdHierarchy'],
+      [useSaveDepartmentHierarchyMutation, 'departmentHierarchy'],
+    ] as const)('%p updates the tenant cache', (useHook, key) => {
+      renderHook(() => useHook())
+      const { onSuccess } = mockedUseMutation.mock.calls[0][0] as {
+        onSuccess: (data: unknown) => void
+      }
+      const data = { levels: [] }
+      onSuccess(data)
+      expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys[key]('1'), data)
+    })
   })
 
-  it('wires water norms configuration query', () => {
-    mockedUseQuery.mockReturnValue({})
-    renderHook(() => useWaterNormsConfigurationQuery())
+  it('keys the state UT admins list by tenant code', () => {
+    renderHook(() => useStateUTAdminsQuery(1, 10, '', 'all'))
     expect(mockedUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: stateAdminQueryKeys.waterNormsConfiguration() })
+      expect.objectContaining({
+        queryKey: stateAdminQueryKeys.stateUtAdmins('TN', 1, 10, '', 'all'),
+      })
     )
   })
 
@@ -293,12 +395,12 @@ describe('use-state-admin-queries', () => {
     }
     const data = { id: 't1', primaryLanguage: 'en', isConfigured: true } as never
     await onSuccess(data)
-    expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys.languageConfiguration(), data)
+    expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys.languageConfiguration('1'), data)
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.configStatus(),
+      queryKey: stateAdminQueryKeys.configStatus('1'),
     })
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.messageTemplates(),
+      queryKey: stateAdminQueryKeys.messageTemplates('1'),
     })
   })
 
@@ -309,9 +411,12 @@ describe('use-state-admin-queries', () => {
     }
     const data = { id: 't1', apiUrl: 'x', organizationId: 'o', isConfigured: true } as never
     await onSuccess(data)
-    expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys.integrationConfiguration(), data)
+    expect(setQueryData).toHaveBeenCalledWith(
+      stateAdminQueryKeys.integrationConfiguration('1'),
+      data
+    )
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.configStatus(),
+      queryKey: stateAdminQueryKeys.configStatus('1'),
     })
   })
 
@@ -329,9 +434,12 @@ describe('use-state-admin-queries', () => {
       isConfigured: false,
     } as never
     await onSuccess(data)
-    expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys.waterNormsConfiguration(), data)
+    expect(setQueryData).toHaveBeenCalledWith(
+      stateAdminQueryKeys.waterNormsConfiguration('1'),
+      data
+    )
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.configStatus(),
+      queryKey: stateAdminQueryKeys.configStatus('1'),
     })
   })
 
@@ -342,9 +450,9 @@ describe('use-state-admin-queries', () => {
     }
     const data = { id: 't1', isConfigured: true } as never
     await onSuccess(data)
-    expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys.configuration(), data)
+    expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys.configuration('1'), data)
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.configStatus(),
+      queryKey: stateAdminQueryKeys.configStatus('1'),
     })
   })
 
@@ -355,32 +463,34 @@ describe('use-state-admin-queries', () => {
     }
     const data = { schedule: { hour: 9, minute: 0 }, levels: [] as const }
     await onSuccess(data)
-    expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys.escalationRules(), data)
+    expect(setQueryData).toHaveBeenCalledWith(stateAdminQueryKeys.escalationRules('1'), data)
   })
 
   it('useUploadPumpOperatorsMutation invalidates staff list and counts', async () => {
     renderHook(() => useUploadPumpOperatorsMutation())
-    const { onSuccess } = mockedUseMutation.mock.calls[0][0] as { onSuccess: () => Promise<void> }
-    await onSuccess()
+    const { onSuccess } = mockedUseMutation.mock.calls[0][0] as {
+      onSuccess: (_d: unknown, variables: { tenantCode: string }) => Promise<void>
+    }
+    await onSuccess(undefined, { tenantCode: 'TN' })
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: [...stateAdminQueryKeys.all, 'staff-list'],
     })
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.staffCounts(),
+      queryKey: stateAdminQueryKeys.staffCounts('TN'),
     })
   })
 
   it('useUpdateStaffStatusMutation invalidates staff list and counts', async () => {
     renderHook(() => useUpdateStaffStatusMutation())
     const { onSuccess } = mockedUseMutation.mock.calls.at(-1)?.[0] as {
-      onSuccess: () => Promise<void>
+      onSuccess: (_d: unknown, variables: { tenantCode: string }) => Promise<void>
     }
-    await onSuccess()
+    await onSuccess(undefined, { tenantCode: 'TN' })
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: [...stateAdminQueryKeys.all, 'staff-list'],
     })
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.staffCounts(),
+      queryKey: stateAdminQueryKeys.staffCounts('TN'),
     })
   })
 
@@ -445,10 +555,10 @@ describe('use-state-admin-queries', () => {
     const { onSuccess } = mockedUseMutation.mock.calls[0][0] as { onSuccess: () => Promise<void> }
     await onSuccess()
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.logo(),
+      queryKey: stateAdminQueryKeys.logo('1'),
     })
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: stateAdminQueryKeys.configStatus(),
+      queryKey: stateAdminQueryKeys.configStatus('1'),
     })
   })
 

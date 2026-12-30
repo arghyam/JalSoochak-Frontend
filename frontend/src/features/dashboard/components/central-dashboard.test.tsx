@@ -2356,11 +2356,9 @@ describe('CentralDashboard', () => {
 
     expect(kpiProps[0]?.title).toBe('Schemes Supplying Water')
     expect(kpiProps[0]?.icon).toBeUndefined()
-    expect(kpiProps[0]?.value).toBe('0')
-    expect(kpiProps[0]?.trend).toEqual({
-      direction: 'neutral',
-      text: '0% vs previous 2 days',
-    })
+    // The scheme-count queries have no data here.
+    expect(kpiProps[0]?.value).toBe('—')
+    expect(kpiProps[0]?.trend).toBeUndefined()
     expect(kpiProps[1]?.title).toBe('Quantity in MLD')
     expect(kpiProps[1]?.icon).toBeUndefined()
     expect(kpiProps[1]?.value).toBe('0.05')
@@ -2375,7 +2373,7 @@ describe('CentralDashboard', () => {
     expect(kpiProps[3]?.value).toBe('50.0%')
     expect(kpiProps[4]?.title).toBe('Critical Schemes')
     expect(kpiProps[4]?.icon).toBeUndefined()
-    expect(kpiProps[4]?.value).toBe('0')
+    expect(kpiProps[4]?.value).toBe('—')
     expect(kpiProps[4]?.trend).toBeUndefined()
   })
 
@@ -5572,6 +5570,50 @@ describe('CentralDashboard', () => {
     expect(kpiProps[4]?.title).toBe('Critical Schemes')
     expect(kpiProps[4]?.value).toBe('0')
     expect(kpiProps[4]?.trend).toBeUndefined()
+  })
+
+  it('tells a failed KPI request from a region the phased rollout hides', () => {
+    ;(useDashboardData as jest.Mock).mockReturnValue({
+      data: mockDashboardData,
+      isLoading: false,
+      error: null,
+    })
+    mockUseParams.mockReturnValue({ stateSlug: 'telangana' })
+    ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+      data: {
+        totalStatesCount: 1,
+        states: [{ value: 'telangana', label: 'Telangana', tenantId: 16, tenantCode: 'TG' }],
+      },
+    })
+    ;(useLocationChildrenQuery as jest.Mock).mockReturnValue({
+      data: { data: [{ id: 10, title: 'Telangana' }] },
+    })
+    const failWith = (status: number) => ({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      isError: true,
+      error: { isAxiosError: true, response: { status } },
+    })
+    ;(useAverageWaterSupplyPerRegionQuery as jest.Mock).mockReturnValue(failWith(500))
+    ;(useContinuousSchemesQuery as jest.Mock).mockReturnValue(failWith(500))
+    ;(useAverageSchemeRegularityQuery as jest.Mock).mockReturnValue(failWith(404))
+    ;(useCriticalSchemesQuery as jest.Mock).mockReturnValue(failWith(404))
+
+    renderWithProviders(<CentralDashboard />)
+
+    const kpiProps = mockKPICard.mock.calls
+      .slice(-5)
+      .map((call) => call[0] as { title: string; value: string; trend?: unknown })
+
+    expect(kpiProps.map(({ title, value }) => [title, value])).toEqual([
+      ['Schemes Supplying Water', 'N/A'],
+      ['Quantity in MLD', 'N/A'],
+      ['Quantity in LPCD', 'N/A'],
+      ['Regularity', '—'],
+      ['Critical Schemes', '—'],
+    ])
+    expect(kpiProps.every(({ trend }) => trend === undefined)).toBe(true)
   })
 
   it('passes neutral KPI trends when comparison values do not change', () => {

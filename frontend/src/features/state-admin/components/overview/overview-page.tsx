@@ -41,11 +41,7 @@ export function OverviewPage() {
     isLoading: isStaffCountsLoading,
     isError: isStaffCountsError,
   } = useStaffCountsQuery()
-  const {
-    data: schemeCountsData,
-    isLoading: isSchemeCountsLoading,
-    isError: isSchemeCountsError,
-  } = useSchemeCountsQuery(tenantCode)
+  const { data: schemeCountsData, isError: isSchemeCountsError } = useSchemeCountsQuery(tenantCode)
   const generateTokenMutation = useGenerateApiTokenMutation()
   const [generatedToken, setGeneratedToken] = useState<string | null>(null)
   const [isTokenVisible, setIsTokenVisible] = useState(false)
@@ -109,7 +105,8 @@ export function OverviewPage() {
     )
   }
 
-  if (isStaffCountsError) {
+  // Only a failed first load: a failed background refresh keeps the page and its last known counts.
+  if (isStaffCountsError && !staffCountsData) {
     return (
       <Flex h="64" align="center" justify="center">
         <Text color="error.500">{t('common:toast.failedToLoad')}</Text>
@@ -146,17 +143,15 @@ export function OverviewPage() {
     },
     {
       title: t('overview.stats.handedOverSchemes'),
-      // Scheme counts no longer gate the whole page, so this card degrades on its own.
-      value: isSchemeCountsError
-        ? t('common:na')
-        : isSchemeCountsLoading
-          ? '—'
-          : formatStatValue(
-              getSchemeStatusCount(
-                schemeCountsData?.workStatusCounts,
-                WORK_STATUS_CODES.HANDED_OVER
-              )
-            ),
+      // Scheme counts no longer gate the whole page, so this card degrades on its own. Loaded data
+      // comes first, so a failed background refresh keeps the last known count.
+      value: schemeCountsData
+        ? formatStatValue(
+            getSchemeStatusCount(schemeCountsData.workStatusCounts, WORK_STATUS_CODES.HANDED_OVER)
+          )
+        : isSchemeCountsError
+          ? t('common:na')
+          : '—',
       icon: BsDroplet,
       iconBg: '#EBF4FA',
       iconColor: '#3291D1',

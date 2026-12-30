@@ -95,12 +95,33 @@ export const sectionOfficerQueryKeys = {
     ] as const,
   schemesCount: (personId: string, tenantCode: string) =>
     [...sectionOfficerQueryKeys.all, 'schemes-count', personId, tenantCode] as const,
-  outageReasons: (startDate: string, endDate: string) =>
-    [...sectionOfficerQueryKeys.all, 'outage-reasons', startDate, endDate] as const,
-  nonSubmissionReasons: (startDate: string, endDate: string) =>
-    [...sectionOfficerQueryKeys.all, 'non-submission-reasons', startDate, endDate] as const,
-  submissionStatus: (startDate: string, endDate: string) =>
-    [...sectionOfficerQueryKeys.all, 'submission-status', startDate, endDate] as const,
+  outageReasons: (tenantId: string, userId: string, startDate: string, endDate: string) =>
+    [
+      ...sectionOfficerQueryKeys.all,
+      'outage-reasons',
+      tenantId,
+      userId,
+      startDate,
+      endDate,
+    ] as const,
+  nonSubmissionReasons: (tenantId: string, userId: string, startDate: string, endDate: string) =>
+    [
+      ...sectionOfficerQueryKeys.all,
+      'non-submission-reasons',
+      tenantId,
+      userId,
+      startDate,
+      endDate,
+    ] as const,
+  submissionStatus: (tenantId: string, userId: string, startDate: string, endDate: string) =>
+    [
+      ...sectionOfficerQueryKeys.all,
+      'submission-status',
+      tenantId,
+      userId,
+      startDate,
+      endDate,
+    ] as const,
   dashboardStats: (tenantId: string, userId: string, startDate: string, endDate: string) =>
     [
       ...sectionOfficerQueryKeys.all,
