@@ -2,7 +2,7 @@ import { describe, expect, it, jest, beforeEach } from '@jest/globals'
 import '@testing-library/jest-dom/jest-globals'
 import { render, screen } from '@testing-library/react'
 import { ChakraProvider } from '@chakra-ui/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import '@/app/i18n'
 import { useAuthStore } from '@/app/store'
 import type { AuthUser } from '@/features/auth/services/auth-api'
@@ -16,6 +16,11 @@ jest.mock('@/app/store', () => ({
 }))
 
 const mockUseAuthStore = useAuthStore as jest.MockedFunction<typeof useAuthStore>
+
+function LocationProbe() {
+  const { pathname, search, hash } = useLocation()
+  return <div data-testid="location">{`${pathname}${search}${hash}`}</div>
+}
 
 function renderProtectedRouteTree(guarded: React.ReactElement, initialPath: string) {
   return render(
@@ -357,40 +362,64 @@ describe('RedirectIfAuthenticated', () => {
     expect(screen.getByText('Dashboard home')).toBeInTheDocument()
   })
 
-  it('restores location from state when present', () => {
-    mockUseAuthStore.mockReturnValue({
-      ...baseState,
-      isBootstrapping: false,
-      isAuthenticated: true,
-      user: { role: AUTH_ROLES.SUPER_ADMIN } as AuthUser,
-    })
-
-    const from = {
-      pathname: '/deep',
-      search: '?x=1',
-      hash: '#sec',
-      state: null,
-      key: 'k',
+  describe('with a requested page', () => {
+    function renderLoginFrom(role: string, from: object) {
+      mockUseAuthStore.mockReturnValue({
+        ...baseState,
+        isBootstrapping: false,
+        isAuthenticated: true,
+        user: { role } as AuthUser,
+      })
+      render(
+        <ChakraProvider theme={theme}>
+          <MemoryRouter initialEntries={[{ pathname: ROUTES.LOGIN, state: { from } }]}>
+            <Routes>
+              <Route
+                path={ROUTES.LOGIN}
+                element={
+                  <RedirectIfAuthenticated>
+                    <div>Login form</div>
+                  </RedirectIfAuthenticated>
+                }
+              />
+              <Route path="*" element={<LocationProbe />} />
+            </Routes>
+          </MemoryRouter>
+        </ChakraProvider>
+      )
+      return screen.getByTestId('location').textContent
     }
 
-    render(
-      <ChakraProvider theme={theme}>
-        <MemoryRouter initialEntries={[{ pathname: '/login', state: { from } }]}>
-          <Routes>
-            <Route path="/deep" element={<div>Deep page</div>} />
-            <Route
-              path="/login"
-              element={
-                <RedirectIfAuthenticated>
-                  <div>Login form</div>
-                </RedirectIfAuthenticated>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </ChakraProvider>
-    )
+    it('restores the path, query and hash', () => {
+      const from = { pathname: ROUTES.STAFF_SCHEMES, search: '?page=2', hash: '#list' }
 
-    expect(screen.getByText('Deep page')).toBeInTheDocument()
+      expect(renderLoginFrom(AUTH_ROLES.SECTION_OFFICER, from)).toBe(
+        `${ROUTES.STAFF_SCHEMES}?page=2#list`
+      )
+    })
+
+    it.each([
+      [AUTH_ROLES.SUPER_ADMIN, ROUTES.SUPER_ADMIN_CONFIGURATION],
+      [AUTH_ROLES.SUPER_STATE_ADMIN, ROUTES.SUPER_ADMIN_CONFIGURATION],
+      [AUTH_ROLES.SUPER_STATE_ADMIN, ROUTES.STATE_ADMIN_HIERARCHY],
+      [AUTH_ROLES.STATE_ADMIN, ROUTES.STATE_ADMIN_HIERARCHY],
+      [AUTH_ROLES.SUB_DIVISIONAL_OFFICER, ROUTES.STAFF_ANOMALIES],
+      [AUTH_ROLES.STATE_ADMIN, ROUTES.PROFILE],
+      [AUTH_ROLES.SECTION_OFFICER, ROUTES.CHANGE_PASSWORD],
+    ])('returns %s to %s', (role, pathname) => {
+      expect(renderLoginFrom(role, { pathname })).toBe(pathname)
+    })
+
+    it.each([
+      [AUTH_ROLES.STATE_ADMIN, ROUTES.SUPER_ADMIN, ROUTES.STATE_ADMIN],
+      [AUTH_ROLES.STATE_ADMIN, ROUTES.SUPER_ADMIN_CONFIGURATION, ROUTES.STATE_ADMIN],
+      [AUTH_ROLES.STATE_ADMIN, '/Super-User/configuration', ROUTES.STATE_ADMIN],
+      [AUTH_ROLES.SUPER_ADMIN, ROUTES.STATE_ADMIN_HIERARCHY, ROUTES.SUPER_ADMIN],
+      [AUTH_ROLES.SUPER_ADMIN, ROUTES.STAFF_SCHEMES, ROUTES.SUPER_ADMIN],
+      [AUTH_ROLES.SECTION_OFFICER, ROUTES.STATE_ADMIN, ROUTES.STAFF],
+      ['OTHER_ROLE', ROUTES.STATE_ADMIN, ROUTES.DASHBOARD],
+    ])('sends %s home when it cannot open %s', (role, pathname, home) => {
+      expect(renderLoginFrom(role, { pathname, search: '?x=1' })).toBe(home)
+    })
   })
 })

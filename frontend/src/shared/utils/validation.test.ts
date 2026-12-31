@@ -3,7 +3,9 @@ import {
   containsHtmlTags,
   containsSqlInjection,
   isAlphanumericWithSpaces,
+  isValidEmail,
   isValidHttpsUrl,
+  isValidPhone,
   hasDuplicates,
   validateTextField,
   validateDescriptiveField,
@@ -168,6 +170,32 @@ describe('validateDescriptiveField', () => {
   it('returns alphanumericOnly for disallowed special characters', () => {
     expect(validateDescriptiveField('test@value')).toBe('alphanumericOnly')
   })
+})
+
+describe('isValidEmail', () => {
+  it.each(['a@b.co', 'first.last+tag@example.gov.in'])('accepts %s', (value) => {
+    expect(isValidEmail(value)).toBe(true)
+  })
+
+  it.each(['', 'plain', 'a@b', '@example.com', 'a@@example.com', 'a b@example.com', ' a@b.co'])(
+    'rejects "%s"',
+    (value) => {
+      expect(isValidEmail(value)).toBe(false)
+    }
+  )
+})
+
+describe('isValidPhone', () => {
+  it('accepts exactly 10 digits', () => {
+    expect(isValidPhone('9876543210')).toBe(true)
+  })
+
+  it.each(['', '987654321', '98765432101', '+919876543210', '98765 43210', '98765abcde'])(
+    'rejects "%s"',
+    (value) => {
+      expect(isValidPhone(value)).toBe(false)
+    }
+  )
 })
 
 describe('descriptiveNameToReasonId', () => {

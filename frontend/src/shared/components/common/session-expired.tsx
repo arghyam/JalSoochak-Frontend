@@ -28,7 +28,14 @@ export function SessionExpiredPage() {
           {t('sessionExpired.message')}
         </Text>
 
-        <Button as={Link} to={loginRoute} colorScheme="blue" mt={6} size="sm">
+        <Button
+          as={Link}
+          to={loginRoute}
+          state={{ from: location }}
+          colorScheme="blue"
+          mt={6}
+          size="sm"
+        >
           {t('button.goToLogin')}
         </Button>
       </Box>

@@ -86,6 +86,9 @@ const LEAF_READING_COMPLIANCE: ReadingComplianceWidgetData = {
   tenantCode: 'as',
   schemeId: 3,
   schemeIds: [3],
+  isSchemeListLoading: false,
+  isSchemeListError: false,
+  onSchemeListRetry: () => undefined,
 }
 
 const withReadingCompliance = (

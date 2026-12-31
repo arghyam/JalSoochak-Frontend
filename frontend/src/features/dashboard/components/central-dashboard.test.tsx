@@ -2129,11 +2129,13 @@ describe('CentralDashboard', () => {
     })
     ;(useWaterQuantityPeriodicQuery as jest.Mock).mockReturnValue({
       data: undefined,
+      isLoading: true,
       isFetching: true,
       isAwaitingParams: false,
     })
     ;(useSchemeRegularityPeriodicQuery as jest.Mock).mockReturnValue({
       data: undefined,
+      isLoading: true,
       isFetching: true,
     })
 
@@ -4507,6 +4509,53 @@ describe('CentralDashboard', () => {
       },
       enabled: true,
     })
+  })
+
+  it('passes a failed scheme list and its Retry to the leaf readings', () => {
+    ;(useDashboardData as jest.Mock).mockReturnValue({
+      data: mockDashboardData,
+      isLoading: false,
+      error: null,
+    })
+    mockUseParams.mockReturnValue({ stateSlug: 'assam' })
+    ;(useLocationSearchQuery as jest.Mock).mockReturnValue({
+      data: {
+        totalStatesCount: 1,
+        states: [{ value: 'assam', label: 'Assam', tenantId: 17, tenantCode: 'AS' }],
+      },
+    })
+    window.localStorage.setItem(
+      'central-dashboard-filters',
+      JSON.stringify({
+        filterTabIndex: 1,
+        selectedDepartmentState: '501:department-state',
+        selectedDepartmentZone: '601:department-zone',
+        selectedDepartmentCircle: '701:department-circle',
+        selectedDepartmentDivision: '801:department-division',
+        selectedDepartmentSubdivision: '901:department-subdivision',
+      })
+    )
+    const refetch = jest.fn()
+    ;(useSchemePerformanceQuery as jest.Mock).mockReturnValue({
+      data: undefined,
+      isError: true,
+      error: new Error('down'),
+      refetch,
+    })
+
+    renderWithProviders(<CentralDashboard />)
+
+    const { readingCompliance } = getLatestWidgetData()
+    expect(readingCompliance).toEqual(
+      expect.objectContaining({
+        schemeIds: [],
+        isSchemeListLoading: false,
+        isSchemeListError: true,
+      })
+    )
+
+    readingCompliance.onSchemeListRetry()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('overrides scheme status chart data from scheme performance analytics when rows are available', () => {

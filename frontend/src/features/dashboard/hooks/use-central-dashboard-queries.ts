@@ -81,9 +81,6 @@ type UseCentralDashboardQueriesParams = {
   submissionStatusParentId: number
 }
 
-const isQueryPending = (enabled: boolean, isLoading: boolean, isFetching: boolean) =>
-  enabled && (isLoading || isFetching)
-
 // analytics-service answers 404 for a region the phased rollout hides: that is "no data".
 const isQueryFailure = (isError: boolean, error: unknown) =>
   isError && !isRegionUnavailableError(error)
@@ -554,7 +551,6 @@ export function useCentralDashboardQueries({
   const {
     data: rawAverageWaterSupplyData,
     isLoading: isAverageWaterSupplyLoading = false,
-    isFetching: isAverageWaterSupplyFetching = false,
     isError: isAverageWaterSupplyErrorRaw = false,
     error: averageWaterSupplyError,
   } = useAverageWaterSupplyPerRegionQuery({
@@ -582,7 +578,6 @@ export function useCentralDashboardQueries({
   const {
     data: nationalDashboardData,
     isLoading: isNationalDashboardLoading = false,
-    isFetching: isNationalDashboardFetching = false,
     isError: isNationalDashboardError = false,
   } = useNationalDashboardQuery({
     params: nationalDashboardParams,
@@ -591,13 +586,12 @@ export function useCentralDashboardQueries({
   const {
     data: nationalDashboardBoundariesData,
     isLoading: isNationalDashboardBoundariesLoading = false,
-    isFetching: isNationalDashboardBoundariesFetching = false,
   } = useNationalDashboardBoundariesQuery({
     enabled: !hasCentralLandingFilters,
   })
   const {
     data: nationalSchemeQuantityPeriodicData,
-    isFetching: isNationalSchemeQuantityPeriodicFetching,
+    isLoading: isNationalSchemeQuantityPeriodicLoading = false,
     isError: isNationalSchemeQuantityPeriodicError = false,
   } = useNationalSchemeRegularityPeriodicQuery({
     params: nationalQuantityPeriodAnalyticsParams,
@@ -605,7 +599,7 @@ export function useCentralDashboardQueries({
   })
   const {
     data: nationalSchemeRegularityPeriodicData,
-    isFetching: isNationalSchemeRegularityPeriodicFetching,
+    isLoading: isNationalSchemeRegularityPeriodicLoading = false,
     isError: isNationalSchemeRegularityPeriodicError = false,
   } = useNationalSchemeRegularityPeriodicQuery({
     params: nationalRegularityPeriodAnalyticsParams,
@@ -613,7 +607,7 @@ export function useCentralDashboardQueries({
   })
   const {
     data: waterQuantityPeriodicData,
-    isFetching: isWaterQuantityPeriodicFetching,
+    isLoading: isWaterQuantityPeriodicLoading = false,
     isError: isWaterQuantityPeriodicErrorRaw = false,
     error: waterQuantityPeriodicError,
     isAwaitingParams: isWaterQuantityPeriodicAwaitingParams,
@@ -623,7 +617,7 @@ export function useCentralDashboardQueries({
   })
   const {
     data: schemeRegularityPeriodicData,
-    isFetching: isSchemeRegularityPeriodicFetching,
+    isLoading: isSchemeRegularityPeriodicLoading = false,
     isError: isSchemeRegularityPeriodicErrorRaw = false,
     error: schemeRegularityPeriodicError,
   } = useSchemeRegularityPeriodicQuery({
@@ -641,7 +635,6 @@ export function useCentralDashboardQueries({
   const {
     data: outageReasonsPeriodicData,
     isLoading: isOutageReasonsPeriodicLoading = false,
-    isFetching: isOutageReasonsPeriodicFetching = false,
     isError: isOutageReasonsPeriodicErrorRaw = false,
     error: outageReasonsPeriodicError,
   } = useOutageReasonsPeriodicQuery({
@@ -682,7 +675,6 @@ export function useCentralDashboardQueries({
   const {
     data: rawAverageSchemeRegularityData,
     isLoading: isAverageSchemeRegularityLoading = false,
-    isFetching: isAverageSchemeRegularityFetching = false,
     isError: isAverageSchemeRegularityErrorRaw = false,
     error: averageSchemeRegularityError,
   } = useAverageSchemeRegularityQuery({
@@ -692,7 +684,6 @@ export function useCentralDashboardQueries({
   const {
     data: rawWaterQuantityRegionWiseData,
     isLoading: isWaterQuantityRegionWiseLoading = false,
-    isFetching: isWaterQuantityRegionWiseFetching = false,
     isError: isWaterQuantityRegionWiseErrorRaw = false,
     error: waterQuantityRegionWiseError,
   } = useWaterQuantityRegionWiseQuery({
@@ -702,7 +693,6 @@ export function useCentralDashboardQueries({
   const {
     data: rawReadingSubmissionRateData,
     isLoading: isReadingSubmissionRateLoading = false,
-    isFetching: isReadingSubmissionRateFetching = false,
     isError: isReadingSubmissionRateErrorRaw = false,
     error: readingSubmissionRateError,
   } = useReadingSubmissionRateQuery({
@@ -712,9 +702,10 @@ export function useCentralDashboardQueries({
   const {
     data: schemePerformanceData,
     isLoading: isSchemePerformanceLoading = false,
-    isFetching: isSchemePerformanceFetching = false,
+    isPlaceholderData: isSchemePerformancePlaceholder = false,
     isError: isSchemePerformanceErrorRaw = false,
     error: schemePerformanceError,
+    refetch: refetchSchemePerformance,
   } = useSchemePerformanceQuery({
     params: schemePerformanceAnalyticsParams,
     enabled: isSchemePerformanceEnabled,
@@ -741,7 +732,6 @@ export function useCentralDashboardQueries({
   const {
     data: submissionStatusData,
     isLoading: isSubmissionStatusLoading = false,
-    isFetching: isSubmissionStatusFetching = false,
     isError: isSubmissionStatusErrorRaw = false,
     error: submissionStatusError,
   } = useSubmissionStatusQuery({
@@ -751,7 +741,6 @@ export function useCentralDashboardQueries({
   const {
     data: rawOutageReasonsData,
     isLoading: isOutageReasonsLoading = false,
-    isFetching: isOutageReasonsFetching = false,
     isError: isOutageReasonsErrorRaw = false,
     error: outageReasonsError,
   } = useOutageReasonsQuery({
@@ -870,62 +859,41 @@ export function useCentralDashboardQueries({
   const waterQuantityRegionWiseData = retainOnboarded(rawWaterQuantityRegionWiseData)
   const readingSubmissionRateData = retainOnboarded(rawReadingSubmissionRateData)
   const outageReasonsData = retainOnboarded(rawOutageReasonsData)
+  // Pending means there is no data to draw yet: a background refetch keeps the widget on screen.
   // A child-region metric also waits for the onboarded children it is filtered by.
-  const isChildMetricPending = (enabled: boolean, isLoading: boolean, isFetching: boolean) =>
-    isQueryPending(enabled, isLoading, isFetching) || (enabled && isOnboardedChildrenLoading)
-  const isNationalDashboardPending = isQueryPending(
-    Boolean(nationalDashboardParams),
-    isNationalDashboardLoading,
-    isNationalDashboardFetching
-  )
-  const isNationalDashboardBoundariesPending = isQueryPending(
-    !hasCentralLandingFilters,
-    isNationalDashboardBoundariesLoading,
-    isNationalDashboardBoundariesFetching
-  )
+  const isChildMetricPending = (enabled: boolean, isLoading: boolean) =>
+    enabled && (isLoading || isOnboardedChildrenLoading)
+  const isNationalDashboardPending = Boolean(nationalDashboardParams) && isNationalDashboardLoading
+  const isNationalDashboardBoundariesPending =
+    !hasCentralLandingFilters && isNationalDashboardBoundariesLoading
   const isNationalTenantPublicConfigPending = nationalTenantPublicConfigQueries.some(
-    (query) => query.isLoading || query.isFetching
+    (query) => query.isLoading
   )
   const isAverageWaterSupplyPending = isChildMetricPending(
     isAverageWaterSupplyEnabled,
-    isAverageWaterSupplyLoading,
-    isAverageWaterSupplyFetching
+    isAverageWaterSupplyLoading
   )
   const isAverageSchemeRegularityPending = isChildMetricPending(
     isAverageRegularityEnabled,
-    isAverageSchemeRegularityLoading,
-    isAverageSchemeRegularityFetching
+    isAverageSchemeRegularityLoading
   )
   const isWaterQuantityRegionWisePending = isChildMetricPending(
     isWaterQuantityRegionWiseEnabled,
-    isWaterQuantityRegionWiseLoading,
-    isWaterQuantityRegionWiseFetching
+    isWaterQuantityRegionWiseLoading
   )
   const isReadingSubmissionRatePending = isChildMetricPending(
     isReadingSubmissionRateEnabled,
-    isReadingSubmissionRateLoading,
-    isReadingSubmissionRateFetching
+    isReadingSubmissionRateLoading
   )
-  const isSchemePerformancePending = isQueryPending(
-    isSchemePerformanceEnabled,
-    isSchemePerformanceLoading,
-    isSchemePerformanceFetching
-  )
-  const isSubmissionStatusPending = isQueryPending(
-    isSubmissionStatusEnabled,
-    isSubmissionStatusLoading,
-    isSubmissionStatusFetching
-  )
+  // Placeholder rows belong to the previous sort, page or date range, so they are not drawn.
+  const isSchemePerformancePending =
+    isSchemePerformanceEnabled && (isSchemePerformanceLoading || isSchemePerformancePlaceholder)
+  const isSubmissionStatusPending = isSubmissionStatusEnabled && isSubmissionStatusLoading
   const isOutageReasonsPending = isChildMetricPending(
     isOutageReasonsEnabled,
-    isOutageReasonsLoading,
-    isOutageReasonsFetching
+    isOutageReasonsLoading
   )
-  const isOutageReasonsPeriodicPending = isQueryPending(
-    isOutageTrendEnabled,
-    isOutageReasonsPeriodicLoading,
-    isOutageReasonsPeriodicFetching
-  )
+  const isOutageReasonsPeriodicPending = isOutageTrendEnabled && isOutageReasonsPeriodicLoading
   const isOverallPerformanceLoading = isCentralLandingView
     ? isNationalDashboardPending
     : isAverageWaterSupplyPending || isAverageSchemeRegularityPending
@@ -1085,10 +1053,10 @@ export function useCentralDashboardQueries({
     isTenantBoundaryGeoJsonFetching,
     isTenantBoundaryGeoJsonLoading,
     isWaterQuantityPeriodicAwaitingParams,
-    isWaterQuantityPeriodicFetching,
-    isNationalSchemeQuantityPeriodicFetching,
-    isNationalSchemeRegularityPeriodicFetching,
-    isSchemeRegularityPeriodicFetching,
+    isWaterQuantityPeriodicLoading,
+    isNationalSchemeQuantityPeriodicLoading,
+    isNationalSchemeRegularityPeriodicLoading,
+    isSchemeRegularityPeriodicLoading,
     kpiQueries,
     nationalDemandInputsByTenantId,
     nationalDashboardBoundariesData,
@@ -1099,6 +1067,7 @@ export function useCentralDashboardQueries({
     previousAnalyticsRange,
     previousCriticalSchemesData,
     readingSubmissionRateData,
+    refetchSchemePerformance,
     schemePerformanceAnalyticsParams,
     schemePerformanceData,
     schemeRegularityPeriodicData,

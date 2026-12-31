@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, jest, beforeEach } from '@jest/globals'
 import { InviteStateUTAdminPage } from './invite-state-ut-admin-page'
 import { renderWithProviders } from '@/test/render-with-providers'
+import { MAX_EMAIL_LENGTH } from '@/shared/utils/validation'
 
 const mockNavigate = jest.fn()
 
@@ -32,6 +33,11 @@ jest.mock('@/app/store/auth-store', () => ({
     return selector ? selector(mockState) : mockState
   },
 }))
+
+const emailOfLength = (length: number) => {
+  const domain = '@example.com'
+  return 'a'.repeat(length - domain.length) + domain
+}
 
 const fillValidForm = () => {
   fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: 'John' } })
@@ -162,6 +168,28 @@ describe('InviteStateUTAdminPage', () => {
       })
       fireEvent.blur(screen.getByLabelText(/email address/i))
       expect(screen.queryByText(/valid email address/i)).toBeNull()
+    })
+
+    it('shows a length error and blocks submit when the email is over the limit', () => {
+      renderWithProviders(<InviteStateUTAdminPage />)
+      fillValidForm()
+      const emailInput = screen.getByLabelText(/email address/i)
+      fireEvent.change(emailInput, { target: { value: emailOfLength(MAX_EMAIL_LENGTH + 1) } })
+      fireEvent.blur(emailInput)
+      expect(screen.getByText(`Must not exceed ${MAX_EMAIL_LENGTH} characters`)).toBeTruthy()
+      const submitBtn = screen.getByRole('button', { name: /add admin & send link via email/i })
+      expect((submitBtn as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('accepts an email exactly at the limit', () => {
+      renderWithProviders(<InviteStateUTAdminPage />)
+      fillValidForm()
+      const emailInput = screen.getByLabelText(/email address/i)
+      fireEvent.change(emailInput, { target: { value: emailOfLength(MAX_EMAIL_LENGTH) } })
+      fireEvent.blur(emailInput)
+      expect(screen.queryByText(/must not exceed/i)).toBeNull()
+      const submitBtn = screen.getByRole('button', { name: /add admin & send link via email/i })
+      expect((submitBtn as HTMLButtonElement).disabled).toBe(false)
     })
   })
 

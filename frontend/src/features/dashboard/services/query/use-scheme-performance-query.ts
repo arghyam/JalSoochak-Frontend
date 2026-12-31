@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { partialMatchKey, useMutation, useQuery } from '@tanstack/react-query'
 import { dashboardApi } from '../api/dashboard-api'
 import type {
   SchemePerformanceDownloadParams,
@@ -26,7 +26,13 @@ export function useSchemePerformanceQuery(options: UseSchemePerformanceQueryOpti
     },
     enabled: enabled && Boolean(params),
     retry: false,
-    placeholderData: (previousData) => previousData,
+    // Another tenant or area must not show the last one's schemes while its own load.
+    placeholderData: (previousData, previousQuery) =>
+      params &&
+      previousQuery &&
+      partialMatchKey(previousQuery.queryKey, dashboardQueryKeys.schemePerformanceArea(params))
+        ? previousData
+        : undefined,
   })
 }
 

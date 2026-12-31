@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
@@ -58,7 +58,6 @@ function getLoginErrorKey(error: unknown): string {
 
 export function LoginPage() {
   const { t } = useTranslation('auth')
-  const navigate = useNavigate()
   const locationState = useLocation().state as LoginLocationState
   const { login } = useAuthStore()
   const { isOpen: isForgotPasswordOpen, onOpen, onClose } = useDisclosure()
@@ -90,8 +89,8 @@ export function LoginPage() {
       return
     }
     try {
-      const redirectPath = await login({ ...values, captchaToken: captchaToken ?? undefined })
-      navigate(redirectPath, { replace: true })
+      // On success, RedirectIfAuthenticated picks the landing page.
+      await login({ ...values, captchaToken: captchaToken ?? undefined })
     } catch (error) {
       resetCaptcha()
       setError('root', { message: t(getLoginErrorKey(error)) })

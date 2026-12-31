@@ -18,11 +18,15 @@ import { ToastContainer, PageHeader } from '@/shared/components/common'
 import { useToast } from '@/shared/hooks/use-toast'
 import { ROUTES } from '@/shared/constants/routes'
 import { useAuthStore } from '@/app/store/auth-store'
-import { isAlphabeticWithSpaces, exceedsMaxLength } from '@/shared/utils/validation'
+import {
+  MAX_EMAIL_LENGTH,
+  exceedsMaxLength,
+  isAlphabeticWithSpaces,
+  isValidEmail,
+  isValidPhone,
+} from '@/shared/utils/validation'
 import { useInviteStateUTAdminMutation } from '../../services/query/use-state-admin-queries'
 
-const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
-const isValidPhone = (v: string) => /^\d{10}$/.test(v)
 const MAX_NAME_LENGTH = 25
 
 export function InviteStateUTAdminPage() {
@@ -81,6 +85,8 @@ export function InviteStateUTAdminPage() {
     email: (() => {
       if (!touched.email) return ''
       if (!email.trim()) return t('common:validation.required')
+      if (exceedsMaxLength(email, MAX_EMAIL_LENGTH))
+        return t('common:validation.maxLength', { max: MAX_EMAIL_LENGTH })
       if (!isValidEmail(email)) return t('common:validation.invalidEmail')
       return ''
     })(),
@@ -91,6 +97,7 @@ export function InviteStateUTAdminPage() {
     isNameValid(lastName) &&
     isValidPhone(phoneNumber) &&
     email.trim() !== '' &&
+    !exceedsMaxLength(email, MAX_EMAIL_LENGTH) &&
     isValidEmail(email)
 
   const handleSubmit = async () => {

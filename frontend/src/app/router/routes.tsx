@@ -5,7 +5,11 @@ import { MainLayout } from '@/shared/components/layout'
 import { SingleTenantLayout } from './single-tenant-layout'
 import { RouteErrorBoundary } from './route-error-boundary'
 import { ProtectedRoute, RedirectIfAuthenticated } from '@/shared/components/routing/ProtectedRoute'
-import { AUTH_ROLES } from '@/shared/constants/auth'
+import {
+  STAFF_ROLES,
+  STATE_ADMIN_PANEL_ROLES,
+  SUPER_ADMIN_PANEL_ROLES,
+} from '@/shared/constants/auth'
 import { NotFoundPage, LoadingSpinner } from '@/shared/components/common'
 import { DefaultErrorFallback } from '@/shared/components/common/default-error-fallback'
 
@@ -316,7 +320,7 @@ const routes: RouteObject[] = [
     path: ROUTES.SUPER_ADMIN,
     element: (
       <RouteErrorBoundary>
-        <ProtectedRoute allowedRoles={[AUTH_ROLES.SUPER_ADMIN, AUTH_ROLES.SUPER_STATE_ADMIN]}>
+        <ProtectedRoute allowedRoles={SUPER_ADMIN_PANEL_ROLES}>
           <Suspense fallback={<LoadingSpinner />}>
             <MainLayout />
           </Suspense>
@@ -376,7 +380,7 @@ const routes: RouteObject[] = [
     path: ROUTES.STATE_ADMIN,
     element: (
       <RouteErrorBoundary>
-        <ProtectedRoute allowedRoles={[AUTH_ROLES.STATE_ADMIN, AUTH_ROLES.SUPER_STATE_ADMIN]}>
+        <ProtectedRoute allowedRoles={STATE_ADMIN_PANEL_ROLES}>
           <Suspense fallback={<LoadingSpinner />}>
             <MainLayout />
           </Suspense>
@@ -464,9 +468,7 @@ const routes: RouteObject[] = [
     path: ROUTES.STAFF,
     element: (
       <RouteErrorBoundary>
-        <ProtectedRoute
-          allowedRoles={[AUTH_ROLES.SECTION_OFFICER, AUTH_ROLES.SUB_DIVISIONAL_OFFICER]}
-        >
+        <ProtectedRoute allowedRoles={STAFF_ROLES}>
           <Suspense fallback={<LoadingSpinner />}>
             <MainLayout />
           </Suspense>

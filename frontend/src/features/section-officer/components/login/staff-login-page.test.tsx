@@ -41,12 +41,6 @@ jest.mock('react-i18next', () => ({
   }),
 }))
 
-const mockNavigate = jest.fn()
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual<typeof import('react-router-dom')>('react-router-dom'),
-  useNavigate: () => mockNavigate,
-}))
-
 const mockSetFromActivation = jest.fn()
 jest.mock('@/app/store', () => ({
   useAuthStore: jest.fn(() => ({
@@ -326,7 +320,6 @@ describe('StaffLoginPage — OTP Step', () => {
       },
       accessToken: 'token',
     })
-    mockSetFromActivation.mockReturnValueOnce('/staff')
 
     await renderAtOtpStep()
 
@@ -344,7 +337,9 @@ describe('StaffLoginPage — OTP Step', () => {
         tenantCode: 'NL',
         otp: '1234',
       })
-      expect(mockNavigate).toHaveBeenCalledWith('/staff', { replace: true })
+      expect(mockSetFromActivation).toHaveBeenCalledWith(
+        expect.objectContaining({ accessToken: 'token' })
+      )
     })
   })
 
@@ -431,7 +426,6 @@ describe('StaffLoginPage — Tenant Code Cookie Persistence', () => {
       },
       accessToken: 'token',
     })
-    mockSetFromActivation.mockReturnValueOnce('/staff')
 
     render(<StaffLoginPage />, { wrapper: createWrapper() })
 
